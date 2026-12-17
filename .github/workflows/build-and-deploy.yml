@@ -138,13 +138,11 @@ jobs:
             set -e
             mkdir -p "$HOME/.local/share/unity3d/Unity" "$HOME/.config/unity3d" "$HOME/.cache/unity3d"
             chmod -R 777 "$HOME" 2>/dev/null || true
-            if [ -n "${UNITY_LICENSE:-}" ]; then
+            if [ -n "${UNITY_LICENSE:-}" ] && [ -z "${UNITY_SERIAL:-}" ] && [ -z "${UNITY_EMAIL:-}" ]; then
               printf "%s\n" "$UNITY_LICENSE" > "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf"
             fi
             echo "== License / activate =="
-            if [ -f "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf" ]; then
-              echo "Using mounted Unity_lic.ulf"
-            elif [ -n "${UNITY_SERIAL:-}" ]; then
+            if [ -n "${UNITY_SERIAL:-}" ]; then
               unity-editor -batchmode -nographics -quit \
                 -serial "$UNITY_SERIAL" \
                 -username "${UNITY_EMAIL:-}" \
@@ -155,6 +153,8 @@ jobs:
                 -username "$UNITY_EMAIL" \
                 -password "$UNITY_PASSWORD" \
                 -logFile - || true
+            elif [ -f "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf" ]; then
+              echo "Using mounted Unity_lic.ulf"
             else
               echo "No supported Unity license configured"
             fi
@@ -230,15 +230,15 @@ jobs:
             set -e
             mkdir -p "$HOME/.local/share/unity3d/Unity" "$HOME/.config/unity3d" "$HOME/.cache/unity3d"
             chmod -R 777 "$HOME" 2>/dev/null || true
-            if [ -n "${UNITY_LICENSE:-}" ]; then
+            if [ -n "${UNITY_LICENSE:-}" ] && [ -z "${UNITY_SERIAL:-}" ] && [ -z "${UNITY_EMAIL:-}" ]; then
               printf "%s\n" "$UNITY_LICENSE" > "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf"
             fi
-            if [ -f "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf" ]; then
-              echo "Using mounted Unity_lic.ulf"
-            elif [ -n "${UNITY_SERIAL:-}" ]; then
+            if [ -n "${UNITY_SERIAL:-}" ]; then
               unity-editor -batchmode -nographics -quit -serial "$UNITY_SERIAL" -username "${UNITY_EMAIL:-}" -password "${UNITY_PASSWORD:-}" -logFile - || true
             elif [ -n "${UNITY_EMAIL:-}" ] && [ -n "${UNITY_PASSWORD:-}" ]; then
               unity-editor -batchmode -nographics -quit -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" -logFile - || true
+            elif [ -f "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf" ]; then
+              echo "Using mounted Unity_lic.ulf"
             fi
             unity-editor -batchmode -nographics -quit \
               -projectPath "$PROJECT_PATH" \
