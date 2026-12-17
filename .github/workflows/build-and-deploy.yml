@@ -18,7 +18,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Same stack as RocketWorld CI — current Unity services accept this; 2018.3 auth returns HTTP 400 in 2026.
   UNITY_VERSION: 6000.0.62f1
   UNITY_IMAGE: unityci/editor:ubuntu-6000.0.62f1-webgl-3
   BUILD_NAME: WebGL
@@ -61,8 +60,9 @@ jobs:
         if: steps.lic.outputs.ok == 'true'
         with:
           path: Library
-          key: Library-WebGL-u6-v1-${{ hashFiles('Packages/manifest.json', 'Assets/**/*.cs', 'ProjectSettings/ProjectVersion.txt') }}
+          key: Library-WebGL-u6-v2-${{ hashFiles('Packages/manifest.json', 'Assets/**/*.cs', 'ProjectSettings/ProjectVersion.txt') }}
           restore-keys: |
+            Library-WebGL-u6-v2-
             Library-WebGL-u6-v1-
 
       - name: Drop Library caches (manual only)
@@ -77,8 +77,6 @@ jobs:
           for i in $(seq 1 300); do [ -f /tmp/pull.done ] && break; sleep 2; done
           tail -n 5 /tmp/pull.log || true
 
-      # Manual docker run with bash arrays so passwords containing # * @ $ are safe.
-      # game-ci/unity-builder@v4 builds an unquoted docker CLI string and breaks on those chars.
       - name: Unity WebGL build
         id: build
         if: steps.lic.outputs.ok == 'true'
@@ -92,71 +90,75 @@ jobs:
           set -euo pipefail
           mkdir -p "$BUILD_PATH"
 
-          # Writable home for Unity license files (avoids "Home directory not accessible")
+          # Writable home for Unity license files
           UNITY_HOME="$RUNNER_TEMP/unity-home"
           mkdir -p "$UNITY_HOME/.local/share/unity3d/Unity" \
                    "$UNITY_HOME/.config/unity3d" \
                    "$UNITY_HOME/.cache/unity3d"
           chmod -R 777 "$UNITY_HOME"
 
+          # Multi-line XML license must NOT go into docker --env-file (breaks on spaces/newlines).
+          # Only write the ULF to disk; Unity reads it from the home mount.
           if [ -n "${UNITY_LICENSE:-}" ]; then
-            # Write ULF exactly as stored (may be XML license file contents)
             printf '%s\n' "$UNITY_LICENSE" > "$UNITY_HOME/.local/share/unity3d/Unity/Unity_lic.ulf"
           fi
 
-          # env-file keeps special characters out of the docker CLI parser
-          ENV_FILE="$RUNNER_TEMP/unity.env"
-          {
-            echo "UNITY_VERSION=$UNITY_VERSION"
-            echo "PROJECT_PATH=."
-            echo "BUILD_TARGET=WebGL"
-            echo "BUILD_NAME=$BUILD_NAME"
-            echo "BUILD_PATH=$BUILD_PATH"
-            echo "BUILD_METHOD=$BUILD_METHOD"
-            echo "HOME=/root"
-            [ -n "${UNITY_EMAIL:-}" ] && printf 'UNITY_EMAIL=%s\n' "$UNITY_EMAIL"
-            [ -n "${UNITY_PASSWORD:-}" ] && printf 'UNITY_PASSWORD=%s\n' "$UNITY_PASSWORD"
-            [ -n "${UNITY_SERIAL:-}" ] && printf 'UNITY_SERIAL=%s\n' "$UNITY_SERIAL"
-            [ -n "${UNITY_LICENSE:-}" ] && printf 'UNITY_LICENSE=%s\n' "$UNITY_LICENSE"
-          } > "$ENV_FILE"
+          # Bash array keeps special chars in password (# * @ etc.) safe — never unquoted string concat.
+          DOCKER_ARGS=(
+            --rm
+            --cpus="$(nproc)"
+            --memory=14g
+            --shm-size=1025m
+            --workdir /github/workspace
+            -e "UNITY_VERSION=$UNITY_VERSION"
+            -e "PROJECT_PATH=."
+            -e "BUILD_TARGET=WebGL"
+            -e "BUILD_NAME=$BUILD_NAME"
+            -e "BUILD_PATH=$BUILD_PATH"
+            -e "BUILD_METHOD=$BUILD_METHOD"
+            -e "HOME=/root"
+            -v "$GITHUB_WORKSPACE:/github/workspace:z"
+            -v "$UNITY_HOME:/root:z"
+          )
 
-          docker run --rm \
-            --cpus="$(nproc)" \
-            --memory=14g \
-            --shm-size=1025m \
-            --workdir /github/workspace \
-            --env-file "$ENV_FILE" \
-            -v "$GITHUB_WORKSPACE:/github/workspace:z" \
-            -v "$UNITY_HOME:/root:z" \
-            "$UNITY_IMAGE" \
-            /bin/bash -lc '
-              set -e
-              echo "== License / activate =="
-              # Prefer serial, then email/password (personal), else rely on mounted ULF
-              if [ -n "${UNITY_SERIAL:-}" ]; then
-                unity-editor -batchmode -nographics -quit \
-                  -serial "$UNITY_SERIAL" \
-                  -username "${UNITY_EMAIL:-}" \
-                  -password "${UNITY_PASSWORD:-}" \
-                  -logFile - || true
-              elif [ -n "${UNITY_EMAIL:-}" ] && [ -n "${UNITY_PASSWORD:-}" ]; then
-                unity-editor -batchmode -nographics -quit \
-                  -username "$UNITY_EMAIL" \
-                  -password "$UNITY_PASSWORD" \
-                  -logFile - || true
-              fi
+          if [ -n "${UNITY_EMAIL:-}" ]; then
+            DOCKER_ARGS+=(-e "UNITY_EMAIL=$UNITY_EMAIL")
+          fi
+          if [ -n "${UNITY_PASSWORD:-}" ]; then
+            DOCKER_ARGS+=(-e "UNITY_PASSWORD=$UNITY_PASSWORD")
+          fi
+          if [ -n "${UNITY_SERIAL:-}" ]; then
+            DOCKER_ARGS+=(-e "UNITY_SERIAL=$UNITY_SERIAL")
+          fi
 
-              echo "== Build WebGL via $BUILD_METHOD =="
-              unity-editor \
-                -batchmode -nographics -quit \
-                -projectPath "$PROJECT_PATH" \
-                -buildTarget WebGL \
-                -executeMethod "$BUILD_METHOD" \
-                -customBuildPath "$BUILD_PATH" \
-                -logFile -
-            '
+          docker run "${DOCKER_ARGS[@]}" "$UNITY_IMAGE" /bin/bash -lc '
+            set -e
+            echo "== License / activate =="
+            if [ -n "${UNITY_SERIAL:-}" ]; then
+              unity-editor -batchmode -nographics -quit \
+                -serial "$UNITY_SERIAL" \
+                -username "${UNITY_EMAIL:-}" \
+                -password "${UNITY_PASSWORD:-}" \
+                -logFile - || true
+            elif [ -n "${UNITY_EMAIL:-}" ] && [ -n "${UNITY_PASSWORD:-}" ]; then
+              unity-editor -batchmode -nographics -quit \
+                -username "$UNITY_EMAIL" \
+                -password "$UNITY_PASSWORD" \
+                -logFile - || true
+            else
+              echo "Using mounted Unity_lic.ulf only (no email/password/serial)"
+            fi
 
-          # success if player folder has content
+            echo "== Build WebGL via $BUILD_METHOD =="
+            unity-editor \
+              -batchmode -nographics -quit \
+              -projectPath "$PROJECT_PATH" \
+              -buildTarget WebGL \
+              -executeMethod "$BUILD_METHOD" \
+              -customBuildPath "$BUILD_PATH" \
+              -logFile -
+          '
+
           if [ -f "$BUILD_PATH/index.html" ] || [ -d "$BUILD_PATH/Build" ]; then
             echo "Build output OK"
           else
@@ -190,44 +192,40 @@ jobs:
             printf '%s\n' "$UNITY_LICENSE" > "$UNITY_HOME/.local/share/unity3d/Unity/Unity_lic.ulf"
           fi
 
-          ENV_FILE="$RUNNER_TEMP/unity.env"
-          {
-            echo "UNITY_VERSION=$UNITY_VERSION"
-            echo "PROJECT_PATH=."
-            echo "BUILD_TARGET=WebGL"
-            echo "BUILD_NAME=$BUILD_NAME"
-            echo "BUILD_PATH=$BUILD_PATH"
-            echo "BUILD_METHOD=$BUILD_METHOD"
-            echo "HOME=/root"
-            [ -n "${UNITY_EMAIL:-}" ] && printf 'UNITY_EMAIL=%s\n' "$UNITY_EMAIL"
-            [ -n "${UNITY_PASSWORD:-}" ] && printf 'UNITY_PASSWORD=%s\n' "$UNITY_PASSWORD"
-            [ -n "${UNITY_SERIAL:-}" ] && printf 'UNITY_SERIAL=%s\n' "$UNITY_SERIAL"
-            [ -n "${UNITY_LICENSE:-}" ] && printf 'UNITY_LICENSE=%s\n' "$UNITY_LICENSE"
-          } > "$ENV_FILE"
+          DOCKER_ARGS=(
+            --rm
+            --cpus="$(nproc)"
+            --memory=14g
+            --shm-size=1025m
+            --workdir /github/workspace
+            -e "UNITY_VERSION=$UNITY_VERSION"
+            -e "PROJECT_PATH=."
+            -e "BUILD_TARGET=WebGL"
+            -e "BUILD_NAME=$BUILD_NAME"
+            -e "BUILD_PATH=$BUILD_PATH"
+            -e "BUILD_METHOD=$BUILD_METHOD"
+            -e "HOME=/root"
+            -v "$GITHUB_WORKSPACE:/github/workspace:z"
+            -v "$UNITY_HOME:/root:z"
+          )
+          if [ -n "${UNITY_EMAIL:-}" ]; then DOCKER_ARGS+=(-e "UNITY_EMAIL=$UNITY_EMAIL"); fi
+          if [ -n "${UNITY_PASSWORD:-}" ]; then DOCKER_ARGS+=(-e "UNITY_PASSWORD=$UNITY_PASSWORD"); fi
+          if [ -n "${UNITY_SERIAL:-}" ]; then DOCKER_ARGS+=(-e "UNITY_SERIAL=$UNITY_SERIAL"); fi
 
-          docker run --rm \
-            --cpus="$(nproc)" \
-            --memory=14g \
-            --shm-size=1025m \
-            --workdir /github/workspace \
-            --env-file "$ENV_FILE" \
-            -v "$GITHUB_WORKSPACE:/github/workspace:z" \
-            -v "$UNITY_HOME:/root:z" \
-            "$UNITY_IMAGE" \
-            /bin/bash -lc '
-              set -e
-              if [ -n "${UNITY_SERIAL:-}" ]; then
-                unity-editor -batchmode -nographics -quit -serial "$UNITY_SERIAL" -username "${UNITY_EMAIL:-}" -password "${UNITY_PASSWORD:-}" -logFile - || true
-              elif [ -n "${UNITY_EMAIL:-}" ] && [ -n "${UNITY_PASSWORD:-}" ]; then
-                unity-editor -batchmode -nographics -quit -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" -logFile - || true
-              fi
-              unity-editor -batchmode -nographics -quit \
-                -projectPath "$PROJECT_PATH" \
-                -buildTarget WebGL \
-                -executeMethod "$BUILD_METHOD" \
-                -customBuildPath "$BUILD_PATH" \
-                -logFile -
-            '
+          docker run "${DOCKER_ARGS[@]}" "$UNITY_IMAGE" /bin/bash -lc '
+            set -e
+            if [ -n "${UNITY_SERIAL:-}" ]; then
+              unity-editor -batchmode -nographics -quit -serial "$UNITY_SERIAL" -username "${UNITY_EMAIL:-}" -password "${UNITY_PASSWORD:-}" -logFile - || true
+            elif [ -n "${UNITY_EMAIL:-}" ] && [ -n "${UNITY_PASSWORD:-}" ]; then
+              unity-editor -batchmode -nographics -quit -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" -logFile - || true
+            fi
+            unity-editor -batchmode -nographics -quit \
+              -projectPath "$PROJECT_PATH" \
+              -buildTarget WebGL \
+              -executeMethod "$BUILD_METHOD" \
+              -customBuildPath "$BUILD_PATH" \
+              -logFile -
+          '
 
           if [ -f "$BUILD_PATH/index.html" ] || [ -d "$BUILD_PATH/Build" ]; then
             echo "Build output OK"
