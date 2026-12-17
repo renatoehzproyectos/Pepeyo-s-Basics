@@ -18,15 +18,15 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  UNITY_VERSION: 6000.0.62f1
-  UNITY_IMAGE: unityci/editor:ubuntu-6000.0.62f1-webgl-3
+  UNITY_VERSION: 2018.3.9f1
+  UNITY_IMAGE: unityci/editor:ubuntu-2018.3.9f1-webgl-3
   BUILD_NAME: WebGL
   BUILD_PATH: build/WebGL/WebGL
   BUILD_METHOD: Pepeyo.Editor.BuildScript.BuildWebGL
 
 jobs:
   unity-web:
-    name: Unity 6000.0.62f1 WebGL
+    name: Unity 2018.3.9f1 WebGL
     runs-on: ubuntu-latest
     outputs:
       ok: ${{ steps.lic.outputs.ok }}
@@ -60,10 +60,9 @@ jobs:
         if: steps.lic.outputs.ok == 'true'
         with:
           path: Library
-          key: Library-WebGL-u6-v2-${{ hashFiles('Packages/manifest.json', 'Assets/**/*.cs', 'ProjectSettings/ProjectVersion.txt') }}
+          key: Library-WebGL-u2018-v1-${{ hashFiles('Packages/manifest.json', 'Assets/**/*.cs', 'ProjectSettings/ProjectVersion.txt') }}
           restore-keys: |
-            Library-WebGL-u6-v2-
-            Library-WebGL-u6-v1-
+            Library-WebGL-u2018-v1-
 
       - name: Drop Library caches (manual only)
         if: steps.lic.outputs.ok == 'true' && inputs.clean_cache == true
