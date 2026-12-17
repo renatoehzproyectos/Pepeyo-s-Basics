@@ -152,7 +152,7 @@ jobs:
             fi
 
             echo "== Build WebGL via $BUILD_METHOD =="
-            # Use the image's Xvfb display; Unity 6 crashes while initializing NullGfxDevice with -nographics.
+            # Use the container Xvfb display; Unity 6 crashes while initializing NullGfxDevice with -nographics.
             unity-editor \
               -batchmode -quit \
               -projectPath "$PROJECT_PATH" \
