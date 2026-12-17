@@ -262,24 +262,12 @@ jobs:
           echo "::error::Expected WebGL output not found under $BUILD_PATH (docker exit $DOCKER_EC)"
           exit 1
 
-      - name: Take ownership of the build
-        if: steps.lic.outputs.ok == 'true'
-        run: sudo chown -R "$(id -u):$(id -g)" build || true
-
       - name: List player
         if: steps.lic.outputs.ok == 'true'
         run: |
           find build -type f 2>/dev/null | head -n 80 || true
           ls -la build/WebGL 2>/dev/null || true
           ls -la "$BUILD_PATH" 2>/dev/null || true
-
-      - uses: actions/upload-artifact@v4
-        if: steps.lic.outputs.ok == 'true' && (steps.build.outcome == 'success' || steps.build_retry.outcome == 'success')
-        with:
-          name: pepeyo-webgl
-          path: build/WebGL/${{ env.BUILD_NAME }}
-          compression-level: 0
-          retention-days: 3
 
       - name: Add Vercel config and check layout
         if: steps.lic.outputs.ok == 'true' && github.event_name != 'pull_request' && (steps.build.outcome == 'success' || steps.build_retry.outcome == 'success')
