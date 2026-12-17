@@ -6,9 +6,9 @@ using UnityEngine;
 namespace Pepeyo.Editor
 {
     /// <summary>
-    /// WebGL build entry for CI (-buildMethod Pepeyo.Editor.BuildScript.BuildWebGL)
+    /// WebGL build entry for CI (-executeMethod Pepeyo.Editor.BuildScript.BuildWebGL)
     /// and menu item Pepeyo / Build WebGL.
-    /// Compatible with Unity 2018.3.
+    /// Works on Unity 2018+ and Unity 6.
     /// </summary>
     public static class BuildScript
     {
@@ -38,13 +38,16 @@ namespace Pepeyo.Editor
                 return;
             }
 
-            // Ensure output directory exists
             var dir = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 Directory.CreateDirectory(dir);
 
             PlayerSettings.productName = "Pepeyo's Basics";
-            // 2018 WebGL defaults are fine; avoid APIs that only exist in newer editors
+
+            // Disable Unity's built-in compression; deploy pipeline can compress later if needed.
+#if UNITY_2020_1_OR_NEWER
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+#endif
 
             var report = BuildPipeline.BuildPlayer(
                 scenes.ToArray(),
@@ -53,23 +56,32 @@ namespace Pepeyo.Editor
                 BuildOptions.None
             );
 
-#if UNITY_2018_1_OR_NEWER
-            // BuildReport exists from 2018.1+
             Debug.Log("[Pepeyo] WebGL build finished -> " + path);
-#else
-            Debug.Log("[Pepeyo] WebGL build finished -> " + path);
-#endif
 
-            // In batch mode, non-zero exit on failure if we can detect it
             if (Application.isBatchMode)
             {
-                // Older API: BuildPlayer returns empty string on success in very old versions;
-                // in 2018 it returns a BuildReport. If the folder is missing, treat as failure.
-                if (!Directory.Exists(path) && !File.Exists(path))
+                bool ok = Directory.Exists(path) || File.Exists(Path.Combine(path, "index.html"));
+                // Unity sometimes writes index.html one level up or inside path
+                if (!ok)
+                    ok = File.Exists(path + "/index.html") || Directory.Exists(path);
+
+#if UNITY_2018_1_OR_NEWER
+                // BuildReport available
+                try
                 {
-                    Debug.LogError("[Pepeyo] Build output missing.");
-                    EditorApplication.Exit(1);
+                    var summary = report.summary;
+                    Debug.Log("[Pepeyo] Build result: " + summary.result + ", size MB ~ " + (summary.totalSize / (1024 * 1024)));
+                    if (summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+                        EditorApplication.Exit(1);
                 }
+                catch (System.Exception e)
+                {
+                    Debug.LogWarning("[Pepeyo] Could not read BuildReport: " + e.Message);
+                    if (!ok) EditorApplication.Exit(1);
+                }
+#else
+                if (!ok) EditorApplication.Exit(1);
+#endif
             }
         }
     }
