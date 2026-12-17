@@ -135,6 +135,7 @@ jobs:
 
           docker run "${DOCKER_ARGS[@]}" "$UNITY_IMAGE" /bin/bash -lc '
             set -e
+            chmod -R 777 "$HOME" 2>/dev/null || true
             echo "== License / activate =="
             if [ -f "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf" ]; then
               echo "Using mounted Unity_lic.ulf"
@@ -222,6 +223,7 @@ jobs:
 
           docker run "${DOCKER_ARGS[@]}" "$UNITY_IMAGE" /bin/bash -lc '
             set -e
+            chmod -R 777 "$HOME" 2>/dev/null || true
             if [ -f "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf" ]; then
               echo "Using mounted Unity_lic.ulf"
             elif [ -n "${UNITY_SERIAL:-}" ]; then
