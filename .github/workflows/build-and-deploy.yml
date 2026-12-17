@@ -1,0 +1,169 @@
+name: build-and-deploy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  pull_request:
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+    inputs:
+      clean_cache:
+        description: "Wipe Library caches first (slow; only if a build fails oddly)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # ProjectVersion.txt is 2018.3.9f1 — keep in sync with unityVersion below
+  UNITY_IMAGE: unityci/editor:ubuntu-2018.3.9f1-webgl-3
+
+jobs:
+  unity-web:
+    name: Unity 2018.3.9f1 WebGL
+    runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.lic.outputs.ok }}
+    env:
+      BUILD_NAME: WebGL
+    steps:
+      - id: lic
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        run: |
+          if [ -n "$UNITY_LICENSE" ] || [ -n "$UNITY_SERIAL" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No UNITY_LICENSE/UNITY_SERIAL secret - skipping the Unity build."
+          fi
+
+      - name: Pre-pull Unity image (background)
+        if: steps.lic.outputs.ok == 'true'
+        run: |
+          rm -f /tmp/pull.done
+          RUNNER_TRACKING_ID="" setsid nohup sh -c "docker pull $UNITY_IMAGE > /tmp/pull.log 2>&1; touch /tmp/pull.done" > /dev/null 2>&1 &
+
+      - uses: actions/checkout@v4
+        if: steps.lic.outputs.ok == 'true'
+        with:
+          lfs: false
+
+      - uses: actions/cache@v4
+        if: steps.lic.outputs.ok == 'true'
+        with:
+          path: Library
+          key: Library-WebGL-2018-v1-${{ hashFiles('Packages/manifest.json', 'Assets/**/*.cs', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: |
+            Library-WebGL-2018-v1-
+
+      - name: Drop Library caches (manual only)
+        if: steps.lic.outputs.ok == 'true' && inputs.clean_cache == true
+        run: |
+          rm -rf Library/Bee Library/Il2cppBuildCache Library/BuildPlayerData \
+                 Library/PlayerDataCache Library/ShaderCache Library/BuildCache Library/ScriptAssemblies
+
+      - name: Wait for Unity image
+        if: steps.lic.outputs.ok == 'true'
+        run: |
+          for i in $(seq 1 300); do [ -f /tmp/pull.done ] && break; sleep 2; done
+          tail -n 5 /tmp/pull.log || true
+
+      - name: Unity WebGL build
+        id: build
+        if: steps.lic.outputs.ok == 'true'
+        continue-on-error: true
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          unityVersion: 2018.3.9f1
+          targetPlatform: WebGL
+          buildName: ${{ env.BUILD_NAME }}
+          buildsPath: build/WebGL
+          buildMethod: Pepeyo.Editor.BuildScript.BuildWebGL
+          versioning: None
+          allowDirtyBuild: true
+
+      - name: Drop caches after failure and retry
+        if: steps.lic.outputs.ok == 'true' && steps.build.outcome == 'failure'
+        run: |
+          sudo rm -rf Library/Bee Library/Il2cppBuildCache Library/BuildPlayerData \
+                      Library/PlayerDataCache Library/ShaderCache Library/BuildCache Library/ScriptAssemblies || true
+
+      - name: Unity WebGL build (clean retry)
+        if: steps.lic.outputs.ok == 'true' && steps.build.outcome == 'failure'
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          unityVersion: 2018.3.9f1
+          targetPlatform: WebGL
+          buildName: ${{ env.BUILD_NAME }}
+          buildsPath: build/WebGL
+          buildMethod: Pepeyo.Editor.BuildScript.BuildWebGL
+          versioning: None
+          allowDirtyBuild: true
+
+      - name: Take ownership of the build
+        if: steps.lic.outputs.ok == 'true'
+        run: sudo chown -R "$(id -u):$(id -g)" build || true
+
+      - name: List player
+        if: steps.lic.outputs.ok == 'true'
+        run: |
+          find build -type f | head -n 80 || true
+          ls -la build/WebGL || true
+          ls -la "build/WebGL/$BUILD_NAME" 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: steps.lic.outputs.ok == 'true'
+        with:
+          name: pepeyo-webgl
+          path: build/WebGL/${{ env.BUILD_NAME }}
+          compression-level: 0
+          retention-days: 3
+
+  deploy-pepeyosbasicscompiled:
+    name: Deploy WebGL → pepeyosbasicscompiled
+    runs-on: ubuntu-latest
+    needs: [unity-web]
+    if: needs.unity-web.outputs.ok == 'true' && github.event_name != 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: deploy
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: pepeyo-webgl
+          path: webgl
+
+      - name: Add Vercel config and check layout
+        run: |
+          if [ -f deploy/vercel.json ]; then cp deploy/vercel.json webgl/vercel.json; fi
+          # Unity 2018 WebGL often puts index.html + Build/ (or TemplateData/) at the root of the player dir
+          test -f webgl/index.html || test -f webgl/Build/index.html || ls -laR webgl
+          du -sh webgl || true
+
+      - name: Push to renatoehzproyectos/pepeyosbasicscompiled
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          personal_token: ${{ secrets.PAT }}
+          external_repository: renatoehzproyectos/pepeyosbasicscompiled
+          publish_dir: ./webgl
+          publish_branch: main
+          force_orphan: true
+          enable_jekyll: false
+          commit_message: "deploy pepeyo-webgl from ${{ github.repository }}@${{ github.sha }}"
