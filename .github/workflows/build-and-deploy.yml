@@ -60,8 +60,9 @@ jobs:
         if: steps.lic.outputs.ok == 'true'
         with:
           path: Library
-          key: Library-WebGL-u6000-v1-${{ hashFiles('Packages/manifest.json', 'Assets/**/*.cs', 'ProjectSettings/ProjectVersion.txt') }}
+          key: Library-WebGL-u6000-v2-${{ hashFiles('Packages/manifest.json', 'Assets/**/*.cs', 'ProjectSettings/ProjectVersion.txt') }}
           restore-keys: |
+            Library-WebGL-u6000-v2-
             Library-WebGL-u6000-v1-
 
       - name: Drop Library caches (manual only)
@@ -86,10 +87,9 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mkdir -p "$BUILD_PATH"
 
-          # Writable home for Unity license files
           UNITY_HOME="$RUNNER_TEMP/unity-home"
           sudo mkdir -p "$UNITY_HOME/.local/share/unity3d/Unity" \
                         "$UNITY_HOME/.local/share/unity3d/prefs" \
@@ -98,18 +98,15 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" "$UNITY_HOME"
           chmod -R u+rwX "$UNITY_HOME"
 
-          # Multi-line XML license must NOT go into docker --env-file (breaks on spaces/newlines).
-          # Only write the ULF to disk; Unity reads it from the home mount.
           if [ -n "${UNITY_LICENSE:-}" ]; then
             printf '%s\n' "$UNITY_LICENSE" > "$UNITY_HOME/.local/share/unity3d/Unity/Unity_lic.ulf"
           fi
 
-          # Bash array keeps special chars in password (# * @ etc.) safe — never unquoted string concat.
           DOCKER_ARGS=(
             --rm
             --cpus="$(nproc)"
             --memory=14g
-            --shm-size=1025m
+            --shm-size=8g
             --workdir /github/workspace
             -e "UNITY_VERSION=$UNITY_VERSION"
             -e "PROJECT_PATH=."
@@ -122,19 +119,12 @@ jobs:
             -v "$UNITY_HOME:/tmp/unity-home:z"
           )
 
-          if [ -n "${UNITY_LICENSE:-}" ]; then
-            DOCKER_ARGS+=(-e "UNITY_LICENSE=$UNITY_LICENSE")
-          fi
-          if [ -n "${UNITY_EMAIL:-}" ]; then
-            DOCKER_ARGS+=(-e "UNITY_EMAIL=$UNITY_EMAIL")
-          fi
-          if [ -n "${UNITY_PASSWORD:-}" ]; then
-            DOCKER_ARGS+=(-e "UNITY_PASSWORD=$UNITY_PASSWORD")
-          fi
-          if [ -n "${UNITY_SERIAL:-}" ]; then
-            DOCKER_ARGS+=(-e "UNITY_SERIAL=$UNITY_SERIAL")
-          fi
+          if [ -n "${UNITY_LICENSE:-}" ]; then DOCKER_ARGS+=(-e "UNITY_LICENSE=$UNITY_LICENSE"); fi
+          if [ -n "${UNITY_EMAIL:-}" ]; then DOCKER_ARGS+=(-e "UNITY_EMAIL=$UNITY_EMAIL"); fi
+          if [ -n "${UNITY_PASSWORD:-}" ]; then DOCKER_ARGS+=(-e "UNITY_PASSWORD=$UNITY_PASSWORD"); fi
+          if [ -n "${UNITY_SERIAL:-}" ]; then DOCKER_ARGS+=(-e "UNITY_SERIAL=$UNITY_SERIAL"); fi
 
+          set +e
           docker run "${DOCKER_ARGS[@]}" "$UNITY_IMAGE" /bin/bash -lc '
             set -e
             mkdir -p "$HOME/.local/share/unity3d/Unity" "$HOME/.config/unity3d" "$HOME/.cache/unity3d"
@@ -161,22 +151,28 @@ jobs:
             fi
 
             echo "== Build WebGL via $BUILD_METHOD =="
+            # Do not rely on process exit code alone: Unity 6 Linux can SIGSEGV after a good build.
             unity-editor \
               -batchmode -nographics -quit \
               -projectPath "$PROJECT_PATH" \
               -buildTarget WebGL \
               -executeMethod "$BUILD_METHOD" \
               -customBuildPath "$BUILD_PATH" \
-              -logFile -
+              -logFile - || true
           '
+          DOCKER_EC=$?
+          set -e
 
-          if [ -f "$BUILD_PATH/index.html" ] || [ -d "$BUILD_PATH/Build" ]; then
-            echo "Build output OK"
-          else
-            echo "::warning::Expected index.html not found under $BUILD_PATH"
-            find build -type f 2>/dev/null | head -n 50 || true
-            exit 1
+          echo "docker exit code: $DOCKER_EC"
+          find build -type f 2>/dev/null | head -n 80 || true
+
+          if [ -f "$BUILD_PATH/index.html" ] || [ -d "$BUILD_PATH/Build" ] || [ -f "build/WebGL/WebGL/index.html" ]; then
+            echo "Build output OK (artifacts present; Unity exit may have been a post-build crash)"
+            exit 0
           fi
+
+          echo "::error::Expected WebGL output not found under $BUILD_PATH (docker exit $DOCKER_EC)"
+          exit 1
 
       - name: Drop caches after failure and retry
         if: steps.lic.outputs.ok == 'true' && steps.build.outcome == 'failure'
@@ -193,7 +189,7 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mkdir -p "$BUILD_PATH"
 
           UNITY_HOME="$RUNNER_TEMP/unity-home"
@@ -211,7 +207,7 @@ jobs:
             --rm
             --cpus="$(nproc)"
             --memory=14g
-            --shm-size=1025m
+            --shm-size=8g
             --workdir /github/workspace
             -e "UNITY_VERSION=$UNITY_VERSION"
             -e "PROJECT_PATH=."
@@ -228,6 +224,7 @@ jobs:
           if [ -n "${UNITY_PASSWORD:-}" ]; then DOCKER_ARGS+=(-e "UNITY_PASSWORD=$UNITY_PASSWORD"); fi
           if [ -n "${UNITY_SERIAL:-}" ]; then DOCKER_ARGS+=(-e "UNITY_SERIAL=$UNITY_SERIAL"); fi
 
+          set +e
           docker run "${DOCKER_ARGS[@]}" "$UNITY_IMAGE" /bin/bash -lc '
             set -e
             mkdir -p "$HOME/.local/share/unity3d/Unity" "$HOME/.config/unity3d" "$HOME/.cache/unity3d"
@@ -247,15 +244,21 @@ jobs:
               -buildTarget WebGL \
               -executeMethod "$BUILD_METHOD" \
               -customBuildPath "$BUILD_PATH" \
-              -logFile -
+              -logFile - || true
           '
+          DOCKER_EC=$?
+          set -e
 
-          if [ -f "$BUILD_PATH/index.html" ] || [ -d "$BUILD_PATH/Build" ]; then
-            echo "Build output OK"
-          else
-            find build -type f 2>/dev/null | head -n 50 || true
-            exit 1
+          echo "docker exit code: $DOCKER_EC"
+          find build -type f 2>/dev/null | head -n 80 || true
+
+          if [ -f "$BUILD_PATH/index.html" ] || [ -d "$BUILD_PATH/Build" ] || [ -f "build/WebGL/WebGL/index.html" ]; then
+            echo "Build output OK (artifacts present; Unity exit may have been a post-build crash)"
+            exit 0
           fi
+
+          echo "::error::Expected WebGL output not found under $BUILD_PATH (docker exit $DOCKER_EC)"
+          exit 1
 
       - name: Take ownership of the build
         if: steps.lic.outputs.ok == 'true'

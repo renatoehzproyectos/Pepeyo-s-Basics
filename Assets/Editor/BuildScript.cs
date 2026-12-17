@@ -58,30 +58,42 @@ namespace Pepeyo.Editor
 
             Debug.Log("[Pepeyo] WebGL build finished -> " + path);
 
+            bool ok = Directory.Exists(path)
+                || File.Exists(Path.Combine(path, "index.html"))
+                || File.Exists(path + "/index.html")
+                || Directory.Exists(Path.Combine(path, "Build"));
+
             if (Application.isBatchMode)
             {
-                bool ok = Directory.Exists(path) || File.Exists(Path.Combine(path, "index.html"));
-                // Unity sometimes writes index.html one level up or inside path
-                if (!ok)
-                    ok = File.Exists(path + "/index.html") || Directory.Exists(path);
-
 #if UNITY_2018_1_OR_NEWER
-                // BuildReport available
                 try
                 {
                     var summary = report.summary;
                     Debug.Log("[Pepeyo] Build result: " + summary.result + ", size MB ~ " + (summary.totalSize / (1024 * 1024)));
                     if (summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+                    {
                         EditorApplication.Exit(1);
+                        return;
+                    }
                 }
                 catch (System.Exception e)
                 {
                     Debug.LogWarning("[Pepeyo] Could not read BuildReport: " + e.Message);
-                    if (!ok) EditorApplication.Exit(1);
+                    if (!ok)
+                    {
+                        EditorApplication.Exit(1);
+                        return;
+                    }
                 }
 #else
-                if (!ok) EditorApplication.Exit(1);
+                if (!ok)
+                {
+                    EditorApplication.Exit(1);
+                    return;
+                }
 #endif
+                // Explicit success exit avoids Unity 6 Linux segfault on -quit after build.
+                EditorApplication.Exit(0);
             }
         }
     }
