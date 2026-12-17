@@ -118,9 +118,9 @@ jobs:
             -e "BUILD_NAME=$BUILD_NAME"
             -e "BUILD_PATH=$BUILD_PATH"
             -e "BUILD_METHOD=$BUILD_METHOD"
-            -e "HOME=/root"
+            -e "HOME=/tmp/unity-home"
             -v "$GITHUB_WORKSPACE:/github/workspace:z"
-            -v "$UNITY_HOME:/root:z"
+            -v "$UNITY_HOME:/tmp/unity-home:z"
           )
 
           if [ -n "${UNITY_EMAIL:-}" ]; then
@@ -136,7 +136,9 @@ jobs:
           docker run "${DOCKER_ARGS[@]}" "$UNITY_IMAGE" /bin/bash -lc '
             set -e
             echo "== License / activate =="
-            if [ -n "${UNITY_SERIAL:-}" ]; then
+            if [ -f "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf" ]; then
+              echo "Using mounted Unity_lic.ulf"
+            elif [ -n "${UNITY_SERIAL:-}" ]; then
               unity-editor -batchmode -nographics -quit \
                 -serial "$UNITY_SERIAL" \
                 -username "${UNITY_EMAIL:-}" \
@@ -148,7 +150,7 @@ jobs:
                 -password "$UNITY_PASSWORD" \
                 -logFile - || true
             else
-              echo "Using mounted Unity_lic.ulf only (no email/password/serial)"
+              echo "No supported Unity license configured"
             fi
 
             echo "== Build WebGL via $BUILD_METHOD =="
@@ -210,9 +212,9 @@ jobs:
             -e "BUILD_NAME=$BUILD_NAME"
             -e "BUILD_PATH=$BUILD_PATH"
             -e "BUILD_METHOD=$BUILD_METHOD"
-            -e "HOME=/root"
+            -e "HOME=/tmp/unity-home"
             -v "$GITHUB_WORKSPACE:/github/workspace:z"
-            -v "$UNITY_HOME:/root:z"
+            -v "$UNITY_HOME:/tmp/unity-home:z"
           )
           if [ -n "${UNITY_EMAIL:-}" ]; then DOCKER_ARGS+=(-e "UNITY_EMAIL=$UNITY_EMAIL"); fi
           if [ -n "${UNITY_PASSWORD:-}" ]; then DOCKER_ARGS+=(-e "UNITY_PASSWORD=$UNITY_PASSWORD"); fi
@@ -220,7 +222,9 @@ jobs:
 
           docker run "${DOCKER_ARGS[@]}" "$UNITY_IMAGE" /bin/bash -lc '
             set -e
-            if [ -n "${UNITY_SERIAL:-}" ]; then
+            if [ -f "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf" ]; then
+              echo "Using mounted Unity_lic.ulf"
+            elif [ -n "${UNITY_SERIAL:-}" ]; then
               unity-editor -batchmode -nographics -quit -serial "$UNITY_SERIAL" -username "${UNITY_EMAIL:-}" -password "${UNITY_PASSWORD:-}" -logFile - || true
             elif [ -n "${UNITY_EMAIL:-}" ] && [ -n "${UNITY_PASSWORD:-}" ]; then
               unity-editor -batchmode -nographics -quit -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" -logFile - || true
