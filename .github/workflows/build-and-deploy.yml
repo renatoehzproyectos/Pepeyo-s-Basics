@@ -104,6 +104,7 @@ jobs:
 
           DOCKER_ARGS=(
             --rm
+            --user "$(id -u):$(id -g)"
             --cpus="$(nproc)"
             --memory=14g
             --shm-size=8g
@@ -205,6 +206,7 @@ jobs:
 
           DOCKER_ARGS=(
             --rm
+            --user "$(id -u):$(id -g)"
             --cpus="$(nproc)"
             --memory=14g
             --shm-size=8g
