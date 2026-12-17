@@ -92,10 +92,12 @@ jobs:
 
           # Writable home for Unity license files
           UNITY_HOME="$RUNNER_TEMP/unity-home"
-          mkdir -p "$UNITY_HOME/.local/share/unity3d/Unity" \
-                   "$UNITY_HOME/.config/unity3d" \
-                   "$UNITY_HOME/.cache/unity3d"
-          chmod -R 777 "$UNITY_HOME"
+          sudo mkdir -p "$UNITY_HOME/.local/share/unity3d/Unity" \
+                        "$UNITY_HOME/.local/share/unity3d/prefs" \
+                        "$UNITY_HOME/.config/unity3d" \
+                        "$UNITY_HOME/.cache/unity3d"
+          sudo chown -R "$(id -u):$(id -g)" "$UNITY_HOME"
+          chmod -R u+rwX "$UNITY_HOME"
 
           # Multi-line XML license must NOT go into docker --env-file (breaks on spaces/newlines).
           # Only write the ULF to disk; Unity reads it from the home mount.
@@ -186,8 +188,12 @@ jobs:
           mkdir -p "$BUILD_PATH"
 
           UNITY_HOME="$RUNNER_TEMP/unity-home"
-          mkdir -p "$UNITY_HOME/.local/share/unity3d/Unity" "$UNITY_HOME/.config/unity3d" "$UNITY_HOME/.cache/unity3d"
-          chmod -R 777 "$UNITY_HOME"
+          sudo mkdir -p "$UNITY_HOME/.local/share/unity3d/Unity" \
+                        "$UNITY_HOME/.local/share/unity3d/prefs" \
+                        "$UNITY_HOME/.config/unity3d" \
+                        "$UNITY_HOME/.cache/unity3d"
+          sudo chown -R "$(id -u):$(id -g)" "$UNITY_HOME"
+          chmod -R u+rwX "$UNITY_HOME"
           if [ -n "${UNITY_LICENSE:-}" ]; then
             printf '%s\n' "$UNITY_LICENSE" > "$UNITY_HOME/.local/share/unity3d/Unity/Unity_lic.ulf"
           fi
