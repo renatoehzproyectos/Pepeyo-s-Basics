@@ -120,9 +120,11 @@ jobs:
             -e "BUILD_METHOD=$BUILD_METHOD"
             -e "HOME=/tmp/unity-home"
             -v "$GITHUB_WORKSPACE:/github/workspace:z"
-            -v "$UNITY_HOME:/tmp/unity-home:z"
           )
 
+          if [ -n "${UNITY_LICENSE:-}" ]; then
+            DOCKER_ARGS+=(-e "UNITY_LICENSE=$UNITY_LICENSE")
+          fi
           if [ -n "${UNITY_EMAIL:-}" ]; then
             DOCKER_ARGS+=(-e "UNITY_EMAIL=$UNITY_EMAIL")
           fi
@@ -135,7 +137,11 @@ jobs:
 
           docker run "${DOCKER_ARGS[@]}" "$UNITY_IMAGE" /bin/bash -lc '
             set -e
+            mkdir -p "$HOME/.local/share/unity3d/Unity" "$HOME/.config/unity3d" "$HOME/.cache/unity3d"
             chmod -R 777 "$HOME" 2>/dev/null || true
+            if [ -n "${UNITY_LICENSE:-}" ]; then
+              printf "%s\n" "$UNITY_LICENSE" > "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf"
+            fi
             echo "== License / activate =="
             if [ -f "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf" ]; then
               echo "Using mounted Unity_lic.ulf"
@@ -215,15 +221,19 @@ jobs:
             -e "BUILD_METHOD=$BUILD_METHOD"
             -e "HOME=/tmp/unity-home"
             -v "$GITHUB_WORKSPACE:/github/workspace:z"
-            -v "$UNITY_HOME:/tmp/unity-home:z"
           )
+          if [ -n "${UNITY_LICENSE:-}" ]; then DOCKER_ARGS+=(-e "UNITY_LICENSE=$UNITY_LICENSE"); fi
           if [ -n "${UNITY_EMAIL:-}" ]; then DOCKER_ARGS+=(-e "UNITY_EMAIL=$UNITY_EMAIL"); fi
           if [ -n "${UNITY_PASSWORD:-}" ]; then DOCKER_ARGS+=(-e "UNITY_PASSWORD=$UNITY_PASSWORD"); fi
           if [ -n "${UNITY_SERIAL:-}" ]; then DOCKER_ARGS+=(-e "UNITY_SERIAL=$UNITY_SERIAL"); fi
 
           docker run "${DOCKER_ARGS[@]}" "$UNITY_IMAGE" /bin/bash -lc '
             set -e
+            mkdir -p "$HOME/.local/share/unity3d/Unity" "$HOME/.config/unity3d" "$HOME/.cache/unity3d"
             chmod -R 777 "$HOME" 2>/dev/null || true
+            if [ -n "${UNITY_LICENSE:-}" ]; then
+              printf "%s\n" "$UNITY_LICENSE" > "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf"
+            fi
             if [ -f "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf" ]; then
               echo "Using mounted Unity_lic.ulf"
             elif [ -n "${UNITY_SERIAL:-}" ]; then
