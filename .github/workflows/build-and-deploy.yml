@@ -18,8 +18,12 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # ProjectVersion.txt is 2018.3.9f1 — keep in sync with unityVersion below
+  # ProjectVersion.txt is 2018.3.9f1 — keep in sync with UNITY_VERSION below
+  UNITY_VERSION: 2018.3.9f1
   UNITY_IMAGE: unityci/editor:ubuntu-2018.3.9f1-webgl-3
+  BUILD_NAME: WebGL
+  BUILD_PATH: build/WebGL/WebGL
+  BUILD_METHOD: Pepeyo.Editor.BuildScript.BuildWebGL
 
 jobs:
   unity-web:
@@ -27,8 +31,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       ok: ${{ steps.lic.outputs.ok }}
-    env:
-      BUILD_NAME: WebGL
     steps:
       - id: lic
         env:
@@ -57,8 +59,9 @@ jobs:
         if: steps.lic.outputs.ok == 'true'
         with:
           path: Library
-          key: Library-WebGL-2018-v1-${{ hashFiles('Packages/manifest.json', 'Assets/**/*.cs', 'ProjectSettings/ProjectVersion.txt') }}
+          key: Library-WebGL-2018-v2-${{ hashFiles('Packages/manifest.json', 'Assets/**/*.cs', 'ProjectSettings/ProjectVersion.txt') }}
           restore-keys: |
+            Library-WebGL-2018-v2-
             Library-WebGL-2018-v1-
 
       - name: Drop Library caches (manual only)
@@ -73,24 +76,86 @@ jobs:
           for i in $(seq 1 300); do [ -f /tmp/pull.done ] && break; sleep 2; done
           tail -n 5 /tmp/pull.log || true
 
+      # Manual docker invocation so UNITY_PASSWORD with # * @ etc. is safely quoted.
+      # game-ci/unity-builder@v4 builds an unquoted `docker run` string and breaks on those chars.
       - name: Unity WebGL build
         id: build
         if: steps.lic.outputs.ok == 'true'
         continue-on-error: true
-        uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
-        with:
-          unityVersion: 2018.3.9f1
-          targetPlatform: WebGL
-          buildName: ${{ env.BUILD_NAME }}
-          buildsPath: build/WebGL
-          buildMethod: Pepeyo.Editor.BuildScript.BuildWebGL
-          versioning: None
-          allowDirtyBuild: true
+        run: |
+          set -euo pipefail
+          mkdir -p "$BUILD_PATH"
+
+          # Write license to a file (avoids embedding huge XML in argv)
+          LICENSE_FILE=""
+          if [ -n "${UNITY_LICENSE:-}" ]; then
+            LICENSE_FILE="$RUNNER_TEMP/Unity_lic.ulf"
+            printf '%s' "$UNITY_LICENSE" > "$LICENSE_FILE"
+          fi
+
+          DOCKER_ARGS=(
+            --workdir /github/workspace
+            --rm
+            --cpus="$(nproc)"
+            --memory=14g
+            --shm-size=1025m
+            -e "UNITY_VERSION=$UNITY_VERSION"
+            -e "PROJECT_PATH=."
+            -e "BUILD_TARGET=WebGL"
+            -e "BUILD_NAME=$BUILD_NAME"
+            -e "BUILD_PATH=$BUILD_PATH"
+            -e "BUILD_FILE=$BUILD_NAME"
+            -e "BUILD_METHOD=$BUILD_METHOD"
+            -e "MANUAL_EXIT=false"
+            -e "ENABLE_GPU=false"
+            -e "SKIP_ACTIVATION=false"
+            -e "GITHUB_WORKSPACE=/github/workspace"
+            -v "$GITHUB_WORKSPACE:/github/workspace:z"
+            -v "$RUNNER_TEMP/_github_home:/root:z"
+          )
+
+          if [ -n "${UNITY_EMAIL:-}" ]; then
+            DOCKER_ARGS+=(-e "UNITY_EMAIL=$UNITY_EMAIL")
+          fi
+          if [ -n "${UNITY_PASSWORD:-}" ]; then
+            DOCKER_ARGS+=(-e "UNITY_PASSWORD=$UNITY_PASSWORD")
+          fi
+          if [ -n "${UNITY_SERIAL:-}" ]; then
+            DOCKER_ARGS+=(-e "UNITY_SERIAL=$UNITY_SERIAL")
+          fi
+          if [ -n "$LICENSE_FILE" ]; then
+            DOCKER_ARGS+=(-e "UNITY_LICENSE=$UNITY_LICENSE")
+            # Also place the ulf where older Unity looks for it
+            mkdir -p "$RUNNER_TEMP/_github_home/.local/share/unity3d/Unity"
+            cp "$LICENSE_FILE" "$RUNNER_TEMP/_github_home/.local/share/unity3d/Unity/Unity_lic.ulf" || true
+          fi
+
+          # Use game-ci entrypoint from a one-shot container that has it, OR call unity-editor directly.
+          # Prefer unity-editor batchmode with our BuildMethod (works with this image).
+          docker run "${DOCKER_ARGS[@]}" "$UNITY_IMAGE" /bin/bash -lc '
+            set -e
+            echo "== Unity activate / build =="
+            # Activate if credentials present (personal license via email/password or serial)
+            if [ -n "${UNITY_SERIAL:-}" ]; then
+              unity-editor -batchmode -nographics -quit -serial "$UNITY_SERIAL" -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" -logFile /dev/stdout || true
+            elif [ -n "${UNITY_EMAIL:-}" ] && [ -n "${UNITY_PASSWORD:-}" ]; then
+              unity-editor -batchmode -nographics -quit -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" -logFile /dev/stdout || true
+            fi
+
+            # Prefer custom build method; fall back to -buildTarget only if method missing
+            unity-editor \
+              -batchmode -nographics -quit \
+              -projectPath "$PROJECT_PATH" \
+              -buildTarget WebGL \
+              -executeMethod "$BUILD_METHOD" \
+              -customBuildPath "$BUILD_PATH" \
+              -logFile /dev/stdout
+          '
 
       - name: Drop caches after failure and retry
         if: steps.lic.outputs.ok == 'true' && steps.build.outcome == 'failure'
@@ -99,21 +164,62 @@ jobs:
                       Library/PlayerDataCache Library/ShaderCache Library/BuildCache Library/ScriptAssemblies || true
 
       - name: Unity WebGL build (clean retry)
+        id: build_retry
         if: steps.lic.outputs.ok == 'true' && steps.build.outcome == 'failure'
-        uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
-        with:
-          unityVersion: 2018.3.9f1
-          targetPlatform: WebGL
-          buildName: ${{ env.BUILD_NAME }}
-          buildsPath: build/WebGL
-          buildMethod: Pepeyo.Editor.BuildScript.BuildWebGL
-          versioning: None
-          allowDirtyBuild: true
+        run: |
+          set -euo pipefail
+          mkdir -p "$BUILD_PATH"
+
+          DOCKER_ARGS=(
+            --workdir /github/workspace
+            --rm
+            --cpus="$(nproc)"
+            --memory=14g
+            --shm-size=1025m
+            -e "UNITY_VERSION=$UNITY_VERSION"
+            -e "PROJECT_PATH=."
+            -e "BUILD_TARGET=WebGL"
+            -e "BUILD_NAME=$BUILD_NAME"
+            -e "BUILD_PATH=$BUILD_PATH"
+            -e "BUILD_FILE=$BUILD_NAME"
+            -e "BUILD_METHOD=$BUILD_METHOD"
+            -e "MANUAL_EXIT=false"
+            -e "ENABLE_GPU=false"
+            -e "SKIP_ACTIVATION=false"
+            -e "GITHUB_WORKSPACE=/github/workspace"
+            -v "$GITHUB_WORKSPACE:/github/workspace:z"
+            -v "$RUNNER_TEMP/_github_home:/root:z"
+          )
+
+          if [ -n "${UNITY_EMAIL:-}" ]; then DOCKER_ARGS+=(-e "UNITY_EMAIL=$UNITY_EMAIL"); fi
+          if [ -n "${UNITY_PASSWORD:-}" ]; then DOCKER_ARGS+=(-e "UNITY_PASSWORD=$UNITY_PASSWORD"); fi
+          if [ -n "${UNITY_SERIAL:-}" ]; then DOCKER_ARGS+=(-e "UNITY_SERIAL=$UNITY_SERIAL"); fi
+          if [ -n "${UNITY_LICENSE:-}" ]; then
+            DOCKER_ARGS+=(-e "UNITY_LICENSE=$UNITY_LICENSE")
+            mkdir -p "$RUNNER_TEMP/_github_home/.local/share/unity3d/Unity"
+            printf '%s' "$UNITY_LICENSE" > "$RUNNER_TEMP/_github_home/.local/share/unity3d/Unity/Unity_lic.ulf"
+          fi
+
+          docker run "${DOCKER_ARGS[@]}" "$UNITY_IMAGE" /bin/bash -lc '
+            set -e
+            if [ -n "${UNITY_SERIAL:-}" ]; then
+              unity-editor -batchmode -nographics -quit -serial "$UNITY_SERIAL" -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" -logFile /dev/stdout || true
+            elif [ -n "${UNITY_EMAIL:-}" ] && [ -n "${UNITY_PASSWORD:-}" ]; then
+              unity-editor -batchmode -nographics -quit -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" -logFile /dev/stdout || true
+            fi
+            unity-editor \
+              -batchmode -nographics -quit \
+              -projectPath "$PROJECT_PATH" \
+              -buildTarget WebGL \
+              -executeMethod "$BUILD_METHOD" \
+              -customBuildPath "$BUILD_PATH" \
+              -logFile /dev/stdout
+          '
 
       - name: Take ownership of the build
         if: steps.lic.outputs.ok == 'true'
@@ -122,17 +228,23 @@ jobs:
       - name: List player
         if: steps.lic.outputs.ok == 'true'
         run: |
-          find build -type f | head -n 80 || true
-          ls -la build/WebGL || true
-          ls -la "build/WebGL/$BUILD_NAME" 2>/dev/null || true
+          find build -type f 2>/dev/null | head -n 80 || true
+          ls -la build/WebGL 2>/dev/null || true
+          ls -la "$BUILD_PATH" 2>/dev/null || true
 
       - uses: actions/upload-artifact@v4
-        if: steps.lic.outputs.ok == 'true'
+        if: steps.lic.outputs.ok == 'true' && (steps.build.outcome == 'success' || steps.build_retry.outcome == 'success')
         with:
           name: pepeyo-webgl
           path: build/WebGL/${{ env.BUILD_NAME }}
           compression-level: 0
           retention-days: 3
+
+      - name: Fail job if build failed
+        if: steps.lic.outputs.ok == 'true' && steps.build.outcome != 'success' && steps.build_retry.outcome != 'success'
+        run: |
+          echo "::error::Unity WebGL build failed (first attempt and retry)."
+          exit 1
 
   deploy-pepeyosbasicscompiled:
     name: Deploy WebGL → pepeyosbasicscompiled
@@ -153,7 +265,6 @@ jobs:
       - name: Add Vercel config and check layout
         run: |
           if [ -f deploy/vercel.json ]; then cp deploy/vercel.json webgl/vercel.json; fi
-          # Unity 2018 WebGL often puts index.html + Build/ (or TemplateData/) at the root of the player dir
           test -f webgl/index.html || test -f webgl/Build/index.html || ls -laR webgl
           du -sh webgl || true
 
