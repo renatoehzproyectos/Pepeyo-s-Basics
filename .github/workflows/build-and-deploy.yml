@@ -281,41 +281,27 @@ jobs:
           compression-level: 0
           retention-days: 3
 
+      - name: Add Vercel config and check layout
+        if: steps.lic.outputs.ok == 'true' && github.event_name != 'pull_request' && (steps.build.outcome == 'success' || steps.build_retry.outcome == 'success')
+        run: |
+          if [ -f deploy/vercel.json ]; then cp deploy/vercel.json "$BUILD_PATH/vercel.json"; fi
+          test -f "$BUILD_PATH/index.html" || test -f "$BUILD_PATH/Build/index.html" || find "$BUILD_PATH" -maxdepth 2 -type f -print
+          du -sh "$BUILD_PATH" || true
+
+      - name: Push to renatoehzproyectos/pepeyosbasicscompiled
+        if: steps.lic.outputs.ok == 'true' && github.event_name != 'pull_request' && (steps.build.outcome == 'success' || steps.build_retry.outcome == 'success')
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          personal_token: ${{ secrets.PAT }}
+          external_repository: renatoehzproyectos/pepeyosbasicscompiled
+          publish_dir: ./build/WebGL/${{ env.BUILD_NAME }}
+          publish_branch: main
+          force_orphan: true
+          enable_jekyll: false
+          commit_message: "deploy pepeyo-webgl from ${{ github.repository }}@${{ github.sha }}"
+
       - name: Fail job if build failed
         if: steps.lic.outputs.ok == 'true' && steps.build.outcome != 'success' && steps.build_retry.outcome != 'success'
         run: |
           echo "::error::Unity WebGL build failed (first attempt and retry)."
           exit 1
-
-  deploy-pepeyosbasicscompiled:
-    name: Deploy WebGL → pepeyosbasicscompiled
-    runs-on: ubuntu-latest
-    needs: [unity-web]
-    if: needs.unity-web.outputs.ok == 'true' && github.event_name != 'pull_request'
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          lfs: false
-          sparse-checkout: deploy
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: pepeyo-webgl
-          path: webgl
-
-      - name: Add Vercel config and check layout
-        run: |
-          if [ -f deploy/vercel.json ]; then cp deploy/vercel.json webgl/vercel.json; fi
-          test -f webgl/index.html || test -f webgl/Build/index.html || ls -laR webgl
-          du -sh webgl || true
-
-      - name: Push to renatoehzproyectos/pepeyosbasicscompiled
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          personal_token: ${{ secrets.PAT }}
-          external_repository: renatoehzproyectos/pepeyosbasicscompiled
-          publish_dir: ./webgl
-          publish_branch: main
-          force_orphan: true
-          enable_jekyll: false
-          commit_message: "deploy pepeyo-webgl from ${{ github.repository }}@${{ github.sha }}"
