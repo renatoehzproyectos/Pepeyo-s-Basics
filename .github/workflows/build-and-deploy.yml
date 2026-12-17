@@ -135,13 +135,13 @@ jobs:
             fi
             echo "== License / activate =="
             if [ -n "${UNITY_SERIAL:-}" ]; then
-              unity-editor -batchmode -nographics -quit \
+              unity-editor -batchmode -quit \
                 -serial "$UNITY_SERIAL" \
                 -username "${UNITY_EMAIL:-}" \
                 -password "${UNITY_PASSWORD:-}" \
                 -logFile - || true
             elif [ -n "${UNITY_EMAIL:-}" ] && [ -n "${UNITY_PASSWORD:-}" ]; then
-              unity-editor -batchmode -nographics -quit \
+              unity-editor -batchmode -quit \
                 -username "$UNITY_EMAIL" \
                 -password "$UNITY_PASSWORD" \
                 -logFile - || true
@@ -152,9 +152,9 @@ jobs:
             fi
 
             echo "== Build WebGL via $BUILD_METHOD =="
-            # Do not rely on process exit code alone: Unity 6 Linux can SIGSEGV after a good build.
+            # Use the image's Xvfb display; Unity 6 crashes while initializing NullGfxDevice with -nographics.
             unity-editor \
-              -batchmode -nographics -quit \
+              -batchmode -quit \
               -projectPath "$PROJECT_PATH" \
               -buildTarget WebGL \
               -executeMethod "$BUILD_METHOD" \
@@ -235,13 +235,13 @@ jobs:
               printf "%s\n" "$UNITY_LICENSE" > "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf"
             fi
             if [ -n "${UNITY_SERIAL:-}" ]; then
-              unity-editor -batchmode -nographics -quit -serial "$UNITY_SERIAL" -username "${UNITY_EMAIL:-}" -password "${UNITY_PASSWORD:-}" -logFile - || true
+              unity-editor -batchmode -quit -serial "$UNITY_SERIAL" -username "${UNITY_EMAIL:-}" -password "${UNITY_PASSWORD:-}" -logFile - || true
             elif [ -n "${UNITY_EMAIL:-}" ] && [ -n "${UNITY_PASSWORD:-}" ]; then
-              unity-editor -batchmode -nographics -quit -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" -logFile - || true
+              unity-editor -batchmode -quit -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" -logFile - || true
             elif [ -f "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf" ]; then
               echo "Using mounted Unity_lic.ulf"
             fi
-            unity-editor -batchmode -nographics -quit \
+            unity-editor -batchmode -quit \
               -projectPath "$PROJECT_PATH" \
               -buildTarget WebGL \
               -executeMethod "$BUILD_METHOD" \
