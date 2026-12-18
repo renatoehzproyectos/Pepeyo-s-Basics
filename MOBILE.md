@@ -5,14 +5,14 @@ The game now runs on phones/tablets in the browser (WebGL), landscape.
 ## Controls
 - **Left side**: floating joystick (analog movement). **Right side**: drag to look.
 - **Tap** an object (notebook, door, item) to interact with it, or aim the reticle and press **ACT**.
-- **USE** uses the selected item; **RUN** toggles sprint; **BACK** (hold) looks behind; **II** pauses.
-- **Hotbar** (bottom centre): tap a slot to select it, tap the selected slot to use it.
+- Hand = interact, **ITEM** uses the selected item, running legs toggle sprint, mirror (hold) looks behind, **II** pauses.
+- **Inventory**: tap a slot of the game's own item bar (top-right) to select it, tap it again to use it.
 - Jump rope (Playtime): a big **JUMP** button appears (or tap anywhere).
 - Math notebooks use the on-screen keypad (no OS keyboard).
-- **TOUCH** button (menus / pause screen, top-right): look speed, button size, left-handed, tap-to-interact, vibration, fullscreen.
+- Settings use the game's own menus: *Turn Sensitivity* (look speed) and *UI Size* (button size) under Options > Controls.
 
 ## What was added
-- `Assets/Scripts/Mobile/MobileInput.cs`, `MobileControls.cs` – touch UI is built at runtime (no scene edits).
+- `Assets/Scripts/Mobile/*` – touch UI built at runtime (no scene edits), drawn only with the game's own art/font via `Resources/MobileUISkin.asset` (references `HudTextures/MobileSprites/*`, `OptionsTextures/Stick.png`, `Font/COMIC.ttf` by GUID; nothing duplicated).
 - `InputManager` – virtual held/pulse input (also fixed `SimulateKey`, which never took effect).
 - Gameplay scripts: drag-look, analog stick, tap-aimed raycasts (`MobileInput.AimRay`), no pointer-lock on touch.
 - `Assets/WebGLTemplates/PepeyoMobile` – mobile page: viewport/safe areas, "Tap to play" gate (audio unlock,

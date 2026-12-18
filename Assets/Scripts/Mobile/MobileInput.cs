@@ -21,12 +21,6 @@ public static class MobileInput
     [DllImport("__Internal")] private static extern void PepeyoVibrate(int milliseconds);
 #endif
 
-    // ---- Preference keys -----------------------------------------------------------------
-    public const string PrefLookSens = "Pepeyo.TouchLookSens";
-    public const string PrefUiScale = "Pepeyo.TouchUiScale";
-    public const string PrefLeftHanded = "Pepeyo.TouchLeftHanded";
-    public const string PrefTapInteract = "Pepeyo.TouchTapInteract";
-    public const string PrefVibrate = "Pepeyo.TouchVibrate";
     public const string EditorSimulateKey = "Pepeyo.SimulateMobile";
 
     // ---- State ---------------------------------------------------------------------------
@@ -164,36 +158,33 @@ public static class MobileInput
 #endif
     }
 
-    // ---- Preferences ---------------------------------------------------------------------
-    /// <summary>Multiplier for touch look speed (0.4 - 2.4).</summary>
+    // ---- Settings: taken from the game's OWN options menus (no extra UI) -------------------
+    /// <summary>Touch look speed, driven by the existing "Turn Sensitivity" slider (0.1 - 10).</summary>
     public static float LookSensitivity
     {
-        get { return Mathf.Clamp(PlayerPrefs.GetFloat(PrefLookSens, 1f), 0.4f, 2.4f); }
-        set { PlayerPrefs.SetFloat(PrefLookSens, Mathf.Clamp(value, 0.4f, 2.4f)); }
+        get
+        {
+            float m = PlayerPrefs.GetFloat("MouseSensitivity", 5f);
+            return Mathf.Lerp(0.3f, 1.5f, Mathf.InverseLerp(0.1f, 10f, m));
+        }
     }
 
-    /// <summary>Size multiplier for on-screen buttons (0.7 - 1.4).</summary>
+    /// <summary>Button size, driven by the existing "UI Size" menu (UiSize pref 0-4).</summary>
     public static float UiScale
     {
-        get { return Mathf.Clamp(PlayerPrefs.GetFloat(PrefUiScale, 1f), 0.7f, 1.4f); }
-        set { PlayerPrefs.SetFloat(PrefUiScale, Mathf.Clamp(value, 0.7f, 1.4f)); }
+        get
+        {
+            switch (PlayerPrefs.GetInt("UiSize", 0))
+            {
+                case 1: return 1.3f;   // XLarge
+                case 2: return 1.15f;  // Large
+                case 4: return 0.85f;  // Small
+                default: return 1f;    // Auto / Medium
+            }
+        }
     }
 
-    public static bool LeftHanded
-    {
-        get { return PlayerPrefs.GetInt(PrefLeftHanded, 0) == 1; }
-        set { PlayerPrefs.SetInt(PrefLeftHanded, value ? 1 : 0); }
-    }
-
-    public static bool TapToInteract
-    {
-        get { return PlayerPrefs.GetInt(PrefTapInteract, 1) == 1; }
-        set { PlayerPrefs.SetInt(PrefTapInteract, value ? 1 : 0); }
-    }
-
-    public static bool Vibration
-    {
-        get { return PlayerPrefs.GetInt(PrefVibrate, 1) == 1; }
-        set { PlayerPrefs.SetInt(PrefVibrate, value ? 1 : 0); }
-    }
+    public static bool LeftHanded { get { return false; } }
+    public static bool TapToInteract { get { return true; } }
+    public static bool Vibration { get { return true; } }
 }
