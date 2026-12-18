@@ -13,7 +13,7 @@ public class PlayerMovement : MonoBehaviour
 	}
 	private void Update()
 	{
-		running = Input.GetButton("Run");
+		running = Input.GetButton("Run") || Singleton<InputManager>.Instance.GetActionKey(InputAction.Run);
 		MouseMove();
 		PlayerMove();
 		StaminaUpdate();
@@ -21,7 +21,9 @@ public class PlayerMovement : MonoBehaviour
 	private void MouseMove()
 	{
 		Quaternion rotation = transform.rotation;
-		rotation.eulerAngles += new Vector3(0f, Input.GetAxis("Mouse X") * mouseSensitivity * Time.deltaTime * Time.timeScale, 0f);
+		float yaw = MobileInput.Enabled ? 0f : Input.GetAxis("Mouse X") * mouseSensitivity * Time.deltaTime;
+		yaw += MobileInput.ConsumeLookYaw();
+		rotation.eulerAngles += new Vector3(0f, yaw * Time.timeScale, 0f);
 		transform.rotation = rotation;
 	}
 	private void PlayerMove()
@@ -33,6 +35,11 @@ public class PlayerMovement : MonoBehaviour
 		}
 		Vector3 a = transform.right * Input.GetAxis("Strafe");
 		Vector3 b = transform.forward * Input.GetAxis("Forward");
+		if (MobileInput.StickActive)
+		{
+			a = transform.right * MobileInput.Move.x;
+			b = transform.forward * MobileInput.Move.y;
+		}
 		sensitivity = Mathf.Clamp((a + b).magnitude, 0f, 1f);
 		cc.Move((a + b).normalized * d * sensitivity * Time.deltaTime);
 	}

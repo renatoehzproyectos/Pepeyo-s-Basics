@@ -46,7 +46,9 @@ public class PlayerScript : MonoBehaviour
 	private void MouseMove()
 	{
 		playerRotation.eulerAngles = new Vector3(playerRotation.eulerAngles.x, playerRotation.eulerAngles.y, fliparoo);
-		playerRotation.eulerAngles = playerRotation.eulerAngles + Vector3.up * Input.GetAxis("Mouse X") * mouseSensitivity * Time.timeScale * flipaturn;
+		float yaw = MobileInput.Enabled ? 0f : Input.GetAxis("Mouse X") * mouseSensitivity; // touch devices use drag-look
+		yaw += MobileInput.ConsumeLookYaw();
+		playerRotation.eulerAngles = playerRotation.eulerAngles + Vector3.up * yaw * Time.timeScale * flipaturn;
 		transform.rotation = playerRotation;
 	}
 	private void PlayerMove()
@@ -57,6 +59,13 @@ public class PlayerScript : MonoBehaviour
 		if (Singleton<InputManager>.Instance.GetActionKey(InputAction.MoveBackward)) movement = -transform.forward;
 		if (Singleton<InputManager>.Instance.GetActionKey(InputAction.MoveLeft)) lateralMovement = -transform.right;
 		if (Singleton<InputManager>.Instance.GetActionKey(InputAction.MoveRight)) lateralMovement = transform.right;
+		bool analog = sensitivityActive;
+		if (MobileInput.StickActive) //Virtual joystick: analog direction + speed
+		{
+			movement = transform.forward * MobileInput.Move.y;
+			lateralMovement = transform.right * MobileInput.Move.x;
+			analog = true;
+		}
 		if (stamina > 0f)
 		{
 			if (Singleton<InputManager>.Instance.GetActionKey(InputAction.Run))
@@ -71,7 +80,7 @@ public class PlayerScript : MonoBehaviour
 			else
 			{
 				playerSpeed = walkSpeed;
-				if (sensitivityActive)
+				if (analog)
 				{
 					sensitivity = Mathf.Clamp((movement + lateralMovement).magnitude, 0f, 1f);
 				}
@@ -84,7 +93,7 @@ public class PlayerScript : MonoBehaviour
 		else
 		{
 			playerSpeed = walkSpeed;
-			if (sensitivityActive)
+			if (analog)
 			{
 				sensitivity = Mathf.Clamp((lateralMovement + movement).magnitude, 0f, 1f);
 			}

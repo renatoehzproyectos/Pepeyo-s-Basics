@@ -38,6 +38,7 @@ public struct SimulatedKeyState
     public bool currentFrame, previousFrame;
 }
 
+[DefaultExecutionOrder(-100)]
 public class InputManager : Singleton<InputManager>
 {
     public Dictionary<InputAction, InputBinding> KeyboardMapping = new Dictionary<InputAction, InputBinding>();
@@ -47,6 +48,12 @@ public class InputManager : Singleton<InputManager>
     private bool[] currentKeyStates = new bool[(int)InputAction.Count], previousKeyStates = new bool[(int)InputAction.Count];
 
     private const string SavePrefix = "InputBinding_";
+
+    // ---- Virtual (touch / on-screen) input -------------------------------------------------
+    // "held" is a level (button is physically down), "pulse" is a one-shot press that is
+    // guaranteed to be sampled by exactly one Update() so GetActionKeyDown() always fires.
+    private readonly bool[] virtualHeld = new bool[(int)InputAction.Count];
+    private readonly int[] virtualPulse = new int[(int)InputAction.Count];
 
     public Dictionary<InputAction, InputBinding> Mappings
     {
@@ -79,8 +86,6 @@ public class InputManager : Singleton<InputManager>
         previousKeyStates = currentKeyStates;
         currentKeyStates = tempStates;
 
-        UpdateSimulatedKeys();
-
         for (int i = 0; i < (int)InputAction.Count; i++)
         {
             if (!KeyboardMapping.TryGetValue((InputAction)i, out InputBinding binding))
@@ -89,11 +94,51 @@ public class InputManager : Singleton<InputManager>
             }
 
             bool keyDown = (binding.primaryKey != KeyCode.None && GetKeyState(binding.primaryKey)) || (binding.secondaryKey != KeyCode.None && GetKeyState(binding.secondaryKey));
-            currentKeyStates[i] = keyDown;
+            currentKeyStates[i] = keyDown || virtualHeld[i] || virtualPulse[i] > 0;
+        }
+
+        // Age the one-shot pulses only after they have been sampled.
+        for (int i = 0; i < virtualPulse.Length; i++)
+        {
+            if (virtualPulse[i] > 0)
+            {
+                virtualPulse[i]--;
+            }
+        }
+
+        AgeSimulatedKeys();
+    }
+
+    /// <summary>Hold or release an action from an on-screen control.</summary>
+    public void SetVirtualHeld(InputAction action, bool held)
+    {
+        int i = (int)action;
+        if (i < 0 || i >= virtualHeld.Length) return;
+        virtualHeld[i] = held;
+    }
+
+    /// <summary>Press an action for exactly one sampled frame (a "tap").</summary>
+    public void PressVirtual(InputAction action)
+    {
+        int i = (int)action;
+        if (i < 0 || i >= virtualPulse.Length) return;
+        virtualPulse[i] = 1;
+    }
+
+    /// <summary>Releases every on-screen held action (used when the touch HUD is hidden).</summary>
+    public void ReleaseAllVirtual()
+    {
+        for (int i = 0; i < virtualHeld.Length; i++)
+        {
+            virtualHeld[i] = false;
+            virtualPulse[i] = 0;
         }
     }
 
-    private void UpdateSimulatedKeys()
+    // A simulated key stays "down" for the Update() that samples it, then is aged out.
+    // (Previously the flag was cleared at the top of Update(), before it was ever read,
+    //  so SimulateKey() never had an effect.)
+    private void AgeSimulatedKeys()
     {
         if (simulatedKeys.Count == 0)
         {

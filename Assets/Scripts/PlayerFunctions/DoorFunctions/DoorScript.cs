@@ -34,7 +34,7 @@ public class DoorScript : MonoBehaviour
 		}
 		if (Singleton<InputManager>.Instance.GetActionKeyDown(InputAction.Interact) && Time.timeScale != 0f) //If the door is left clicked and the game isn't paused
 		{
-			Ray ray = Camera.main.ScreenPointToRay(new Vector3((float)(Screen.width / 2), (float)(Screen.height / 2), 0f));
+			Ray ray = MobileInput.AimRay(Camera.main);
 			RaycastHit raycastHit;
 			if (Physics.Raycast(ray, out raycastHit) && (raycastHit.collider == trigger & Vector3.Distance(player.position, transform.position) < openingDistance & !bDoorLocked))
 			{

@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
@@ -6,79 +6,75 @@ public class UIController : MonoBehaviour
 {
     private void Start()
     {
-        if (unlockOnStart && !usingJoystick)
+        if (unlockOnStart & !joystickEnabled)
         {
             cc.UnlockCursor();
         }
     }
-
     private void OnEnable()
     {
-        if (dummyButtonPC != null)
-            dummyButtonPC.Select();
+        dummyButtonPC.Select();
         UpdateControllerType();
     }
-
     private void Update()
     {
         UpdateControllerType();
     }
-
     public void SwitchMenu()
     {
         SelectDummy();
         UpdateControllerType();
     }
-
     private void UpdateControllerType()
     {
-        bool joystick = usingJoystick;
-
-        if (!joystickEnabled && joystick)
+        if (!joystickEnabled & usingJoystick)
         {
             joystickEnabled = true;
             if (controlMouse)
+            {
                 cc.LockCursor();
+            }
         }
-        else if (joystickEnabled && !joystick)
+        else if (joystickEnabled & !usingJoystick)
         {
             joystickEnabled = false;
             if (controlMouse)
+            {
                 cc.UnlockCursor();
+            }
         }
         UIUpdate();
     }
-
     private void UIUpdate()
     {
-        if (!uiControlEnabled) return;
-
-        if (joystickEnabled)
+        if (uiControlEnabled)
         {
-            if (EventSystem.current != null
-                && EventSystem.current.currentSelectedGameObject != null
-                && EventSystem.current.currentSelectedGameObject.tag != buttonTag
-                && firstButton != null)
+            if (joystickEnabled)
             {
-                firstButton.Select();
-                firstButton.OnSelect(null);
+                if (EventSystem.current.currentSelectedGameObject.tag != buttonTag & firstButton != null)
+                {
+                    firstButton.Select();
+                    firstButton.OnSelect(null);
+                }
+            }
+            else
+            {
+                SelectDummy();
             }
         }
-        else
-        {
-            SelectDummy();
-        }
     }
-
-    public void EnableControl()  { uiControlEnabled = true; }
-    public void DisableControl() { uiControlEnabled = false; }
-
+    public void EnableControl()
+    {
+        uiControlEnabled = true;
+    }
+    public void DisableControl()
+    {
+        uiControlEnabled = false;
+    }
     private void SelectDummy()
     {
-        if (dummyButtonPC != null)
-            dummyButtonPC.Select();
+        dummyButtonPC.Select();
     }
-
     public CursorControllerScript cc;
     private bool joystickEnabled;
     public bool controlMouse;
@@ -88,12 +84,11 @@ public class UIController : MonoBehaviour
     public Selectable dummyButtonPC;
     public Selectable dummyButtonElse;
     public string buttonTag;
-
     public bool usingJoystick
     {
         get
         {
-            return MobileDetector.IsMobile;
+            return false;
         }
     }
 }

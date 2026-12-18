@@ -156,6 +156,22 @@ public class GameControllerScript : MonoBehaviour
 		notebooks++;
 		UpdateNotebookCount();
 	}
+	/// <summary>True while the pause menu is open (read by the touch HUD).</summary>
+	public bool IsPaused
+	{
+		get
+		{
+			return gamePaused;
+		}
+	}
+	/// <summary>True while a notebook math game is open (read by the touch HUD).</summary>
+	public bool LearningActive
+	{
+		get
+		{
+			return learningActive;
+		}
+	}
 	public void LockMouse()
 	{
 		if (!learningActive)
@@ -329,7 +345,7 @@ public class GameControllerScript : MonoBehaviour
 			}
 			else if (item[itemSelected] == 2)
 			{
-				Ray ray = Camera.main.ScreenPointToRay(new Vector3((float)(Screen.width / 2), (float)(Screen.height / 2), 0f));
+				Ray ray = MobileInput.AimRay(Camera.main);
 				RaycastHit raycastHit;
 				if (Physics.Raycast(ray, out raycastHit) && (raycastHit.collider.tag == "SwingingDoor" & Vector3.Distance(playerTransform.position, raycastHit.transform.position) <= 10f))
 				{
@@ -339,7 +355,7 @@ public class GameControllerScript : MonoBehaviour
 			}
 			else if (item[itemSelected] == 3)
 			{
-				Ray ray2 = Camera.main.ScreenPointToRay(new Vector3((float)(Screen.width / 2), (float)(Screen.height / 2), 0f));
+				Ray ray2 = MobileInput.AimRay(Camera.main);
 				RaycastHit raycastHit2;
 				if (Physics.Raycast(ray2, out raycastHit2) && (raycastHit2.collider.tag == "Door" & Vector3.Distance(playerTransform.position, raycastHit2.transform.position) <= 10f))
 				{
@@ -361,7 +377,7 @@ public class GameControllerScript : MonoBehaviour
 			}
 			else if (item[itemSelected] == 5)
 			{
-				Ray ray3 = Camera.main.ScreenPointToRay(new Vector3((float)(Screen.width / 2), (float)(Screen.height / 2), 0f));
+				Ray ray3 = MobileInput.AimRay(Camera.main);
 				RaycastHit raycastHit3;
 				if (Physics.Raycast(ray3, out raycastHit3))
 				{
@@ -384,7 +400,7 @@ public class GameControllerScript : MonoBehaviour
 			}
 			else if (item[itemSelected] == 6)
 			{
-				Ray ray4 = Camera.main.ScreenPointToRay(new Vector3((float)(Screen.width / 2), (float)(Screen.height / 2), 0f));
+				Ray ray4 = MobileInput.AimRay(Camera.main);
 				RaycastHit raycastHit4;
 				if (Physics.Raycast(ray4, out raycastHit4) && (raycastHit4.collider.name == "TapePlayer" & Vector3.Distance(playerTransform.position, raycastHit4.transform.position) <= 10f))
 				{
@@ -394,7 +410,7 @@ public class GameControllerScript : MonoBehaviour
 			}
 			//else if (item[itemSelected] == 6) //For the old tape recordings function
 			//{
-				//Ray ray4 = Camera.main.ScreenPointToRay(new Vector3((float)(Screen.width / 2), (float)(Screen.height / 2), 0f));
+				//Ray ray4 = MobileInput.AimRay(Camera.main);
 				//RaycastHit raycastHit4;
 				//if (Physics.Raycast(ray4, out raycastHit4) && (raycastHit4.collider.name == "TapePlayer" & Vector3.Distance(playerTransform.position, raycastHit4.transform.position) <= 10f))
 				//{
@@ -410,7 +426,7 @@ public class GameControllerScript : MonoBehaviour
 			}
 			else if (item[itemSelected] == 8)
 			{
-				Ray ray5 = Camera.main.ScreenPointToRay(new Vector3((float)(Screen.width / 2), (float)(Screen.height / 2), 0f));
+				Ray ray5 = MobileInput.AimRay(Camera.main);
 				RaycastHit raycastHit5;
 				if (Physics.Raycast(ray5, out raycastHit5) && (raycastHit5.collider.tag == "Door" & Vector3.Distance(playerTransform.position, raycastHit5.transform.position) <= 10f))
 				{
@@ -421,7 +437,7 @@ public class GameControllerScript : MonoBehaviour
 			}
 			else if (item[itemSelected] == 9)
 			{
-				Ray ray6 = Camera.main.ScreenPointToRay(new Vector3((float)(Screen.width / 2), (float)(Screen.height / 2), 0f));
+				Ray ray6 = MobileInput.AimRay(Camera.main);
 				RaycastHit raycastHit6;
 				if (player.jumpRope)
 				{

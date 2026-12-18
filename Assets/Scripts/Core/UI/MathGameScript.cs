@@ -9,6 +9,12 @@ public class MathGameScript : MonoBehaviour
 {
     private void Start()
     {
+        if (MobileInput.Enabled)
+        {
+            // The prefab has an on-screen keypad; keep the OS keyboard from covering the screen.
+            playerAnswer.shouldHideMobileInput = true;
+            playerAnswer.readOnly = true;
+        }
         gc.ActivateLearningGame();
         if (gc.notebooks == 1)
         {
@@ -54,7 +60,7 @@ public class MathGameScript : MonoBehaviour
     {
         playerAnswer.text = string.Empty;
         problem++;
-        playerAnswer.ActivateInputField();
+        if (!MobileInput.Enabled) playerAnswer.ActivateInputField();
         if (problem <= 3)
         {
             QueueAudio(bal_problems[problem - 1]);

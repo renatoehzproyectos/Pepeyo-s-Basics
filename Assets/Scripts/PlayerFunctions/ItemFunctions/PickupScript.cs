@@ -6,7 +6,7 @@ public class PickupScript : MonoBehaviour
 	{
 		if (Singleton<InputManager>.Instance.GetActionKeyDown(InputAction.Interact) && Time.timeScale != 0f)
 		{
-			Ray ray = Camera.main.ScreenPointToRay(new Vector3((float)(Screen.width / 2), (float)(Screen.height / 2), 0f));
+			Ray ray = MobileInput.AimRay(Camera.main);
 			RaycastHit raycastHit;
 			if (Physics.Raycast(ray, out raycastHit))
 			{

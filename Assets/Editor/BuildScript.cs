@@ -12,6 +12,51 @@ namespace Pepeyo.Editor
     /// </summary>
     public static class BuildScript
     {
+        /// <summary>
+        /// Mobile-browser friendly WebGL settings. ProjectSettings.asset is not tracked in this repo,
+        /// so everything is applied from code. Optional/newer APIs are set via reflection so a missing
+        /// property can never break the build.
+        /// </summary>
+        private static void ApplyMobileWebSettings()
+        {
+            Set(typeof(PlayerSettings.WebGL), "template", "PROJECT:PepeyoMobile");
+            Set(typeof(PlayerSettings.WebGL), "nameFilesAsHashes", true);   // cache-busting with immutable caching
+            Set(typeof(PlayerSettings.WebGL), "dataCaching", true);
+            Set(typeof(PlayerSettings.WebGL), "decompressionFallback", false);
+            Set(typeof(PlayerSettings.WebGL), "initialMemorySize", 256);    // MB; friendly to iOS Safari
+            Set(typeof(PlayerSettings.WebGL), "maximumMemorySize", 1024);
+            Set(typeof(PlayerSettings), "runInBackground", false);          // stop the game when the tab is hidden
+        }
+
+        private static void Set(System.Type type, string property, object value)
+        {
+            try
+            {
+                var p = type.GetProperty(property, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+                if (p == null || !p.CanWrite) { Debug.LogWarning("[Pepeyo] PlayerSettings property not found: " + property); return; }
+                p.SetValue(null, System.Convert.ChangeType(value, p.PropertyType), null);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning("[Pepeyo] Could not set " + property + ": " + e.Message);
+            }
+        }
+
+        [MenuItem("Pepeyo/Mobile/Simulate Touch UI in Editor")]
+        private static void ToggleSimulate()
+        {
+            bool on = !EditorPrefs.GetBool("Pepeyo.SimulateMobile", false);
+            EditorPrefs.SetBool("Pepeyo.SimulateMobile", on);
+            Debug.Log("[Pepeyo] Touch UI simulation " + (on ? "ON" : "OFF") + " (applies on next Play; the mouse acts as one finger).");
+        }
+
+        [MenuItem("Pepeyo/Mobile/Simulate Touch UI in Editor", true)]
+        private static bool ToggleSimulateCheck()
+        {
+            Menu.SetChecked("Pepeyo/Mobile/Simulate Touch UI in Editor", EditorPrefs.GetBool("Pepeyo.SimulateMobile", false));
+            return true;
+        }
+
         [MenuItem("Pepeyo/Build WebGL")]
         public static void BuildWebGL()
         {
@@ -43,6 +88,7 @@ namespace Pepeyo.Editor
                 Directory.CreateDirectory(dir);
 
             PlayerSettings.productName = "Pepeyo's Basics";
+            ApplyMobileWebSettings();
 
             // Disable Unity's built-in compression; deploy pipeline can compress later if needed.
 #if UNITY_2020_1_OR_NEWER
