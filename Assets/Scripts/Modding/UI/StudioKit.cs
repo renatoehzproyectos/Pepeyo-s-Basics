@@ -11,12 +11,16 @@ namespace Pepeyo.Modding.UI
     /// </summary>
     public static class StudioKit
     {
+        /// <summary>Orange of the game's own round button; used for whatever is selected ("> row", "[ TAB ]").</summary>
+        public static readonly Color Accent = new Color(0.78f, 0.34f, 0.12f);
+        public static bool IsSelectedText(string s) => !string.IsNullOrEmpty(s) && (s.StartsWith("> ") || s.StartsWith("[ "));
+
         public static Text MakeText(Transform parent, Font font, string text, int size, TextAnchor anchor, bool bold = false)
         {
             var go = new GameObject("Text", typeof(RectTransform), typeof(Text));
             go.transform.SetParent(parent, false);
             var t = go.GetComponent<Text>();
-            t.font = font; t.fontSize = size; t.alignment = anchor; t.color = Color.black; t.text = text;
+            t.font = font; t.fontSize = size; t.alignment = anchor; t.color = IsSelectedText(text) ? Accent : Color.black; t.text = text;
             t.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
             t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow; t.raycastTarget = false;
             t.resizeTextForBestFit = true; t.resizeTextMinSize = 12; t.resizeTextMaxSize = size;   // shrinks instead of disappearing when the box is small
@@ -34,12 +38,12 @@ namespace Pepeyo.Modding.UI
             lrt.offsetMin = new Vector2(indent, 0); lrt.offsetMax = Vector2.zero;
             var ul = new GameObject("Underline", typeof(RectTransform), typeof(Image));
             ul.transform.SetParent(go.transform, false);
-            ul.GetComponent<Image>().color = Color.black; ul.GetComponent<Image>().raycastTarget = false;
+            ul.GetComponent<Image>().color = label.color; ul.GetComponent<Image>().raycastTarget = false;
             var urt = (RectTransform)ul.transform; urt.anchorMin = urt.anchorMax = new Vector2(0, 0); urt.pivot = new Vector2(0, 0);
             float w = Mathf.Min(label.preferredWidth, 2000f);
             float x = anchor == TextAnchor.MiddleCenter || anchor == TextAnchor.UpperCenter ? -1f : indent;
             if (x < 0f) { urt.anchorMin = urt.anchorMax = new Vector2(0.5f, 0); urt.pivot = new Vector2(0.5f, 0); x = 0; }
-            urt.sizeDelta = new Vector2(w, 3); urt.anchoredPosition = new Vector2(x, 4);
+            urt.sizeDelta = new Vector2(w, 2); urt.anchoredPosition = new Vector2(x, 3);
             ul.SetActive(false);
             var hv = go.AddComponent<UnderlineOnHover>(); hv.underline = ul;
             var b = go.GetComponent<Button>(); b.transition = Selectable.Transition.None; b.targetGraphic = bg;

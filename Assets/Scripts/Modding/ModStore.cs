@@ -45,10 +45,11 @@ namespace Pepeyo.Modding
         {
             var result = new List<InstalledMod>();
             var enabled = EnabledSet();
+            var deleted = DeletedSet();
             foreach (var dir in Directory.GetDirectories(Root))
             {
                 var m = ReadManifest(dir);
-                if (m == null) continue;
+                if (m == null || deleted.Contains(m.id)) continue;
                 result.Add(new InstalledMod { Manifest = m, Folder = dir, Enabled = enabled.Contains(m.id) });
             }
             var order = OrderList();
@@ -140,6 +141,7 @@ namespace Pepeyo.Modding
                     }
                     if (Directory.Exists(target)) Directory.Delete(target, true);
                     Directory.Move(temp, target);
+                    SetDeleted(manifest.id, false);
                     WebFileSystem.Sync();
                     Changed?.Invoke();
                     return ModResult.Success(manifest.id, "Installed " + manifest.name + " " + manifest.version);
@@ -224,7 +226,7 @@ namespace Pepeyo.Modding
             if (!IdRegex.IsMatch(id ?? "")) return ModResult.Fail("Id must be 3-40 chars of a-z 0-9 _ -");
             var dir = Path.Combine(Root, id);
             if (Directory.Exists(dir)) return ModResult.Fail("A mod with that id already exists.");
-            Directory.CreateDirectory(dir);
+            Directory.CreateDirectory(dir); SetDeleted(id, false);
             var m = new ModManifest { id = id, name = string.IsNullOrWhiteSpace(name) ? id : name, author = "", description = "" };
             File.WriteAllText(Path.Combine(dir, "mod.json"), JsonUtility.ToJson(m, true));
             WebFileSystem.Sync(); Changed?.Invoke();
@@ -467,11 +469,31 @@ namespace Pepeyo.Modding
         }
 
         // ------------------------------------------------------------ delete / export
+        private const string DeletedKey = "Pepeyo.Mods.Deleted";
+        private static HashSet<string> DeletedSet() => new HashSet<string>(PlayerPrefs.GetString(DeletedKey, "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries));
+        private static void SetDeleted(string id, bool on)
+        {
+            var set = DeletedSet(); if (on) set.Add(id); else set.Remove(id);
+            PlayerPrefs.SetString(DeletedKey, string.Join(",", set.ToArray())); PlayerPrefs.Save();
+        }
+
         public static void Delete(string id)
         {
             if (!IdRegex.IsMatch(id)) return;
             var dir = Path.Combine(Root, id);
-            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch (Exception e) { Debug.LogWarning("[Mods] " + e.Message); }
+            if (Directory.Exists(dir))                      // some browsers' file system refuses recursive delete: go file by file
+            {
+                try
+                {
+                    foreach (var f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories)) File.Delete(f);
+                    foreach (var d in Directory.GetDirectories(dir, "*", SearchOption.AllDirectories).OrderByDescending(x => x.Length)) Directory.Delete(d);
+                    Directory.Delete(dir);
+                }
+                catch (Exception e) { Debug.LogWarning("[Mods] " + e.Message); }
+            }
+            SetDeleted(id, Directory.Exists(dir) && File.Exists(Path.Combine(dir, "mod.json")));   // last resort: hide it for good
+            var order = OrderList(); if (order.Remove(id)) PlayerPrefs.SetString(OrderKey, string.Join(",", order.ToArray()));
             SetEnabled(id, false);
             WebFileSystem.Sync();
             Changed?.Invoke();

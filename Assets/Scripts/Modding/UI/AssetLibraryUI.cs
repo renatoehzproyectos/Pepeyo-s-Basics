@@ -41,10 +41,9 @@ namespace Pepeyo.Modding.UI
         {
             var rt = (RectTransform)transform; Anchor(rt, 0, 0, 1, 1);
             GetComponent<Image>().color = Color.white;
-            var title = StudioKit.MakeText(transform, skin.font, "Asset library", 54, TextAnchor.MiddleCenter); Anchor((RectTransform)title.transform, 0.05f, 0.92f, 0.95f, 1f);
-            tabBar = NewRect("Tabs", 0.03f, 0.84f, 0.97f, 0.92f);
-            body = NewRect("Body", 0.03f, 0.13f, 0.97f, 0.84f);
-            status = StudioKit.MakeText(transform, skin.font, "", 26, TextAnchor.MiddleLeft); Anchor((RectTransform)status.transform, 0.24f, 0.01f, 0.97f, 0.12f);
+            tabBar = NewRect("Tabs", 0.03f, 0.92f, 0.97f, 0.995f);
+            body = NewRect("Body", 0.03f, 0.13f, 0.97f, 0.915f);
+            status = StudioKit.MakeText(transform, skin.font, "", 22, TextAnchor.MiddleLeft); Anchor((RectTransform)status.transform, 0.24f, 0.01f, 0.97f, 0.12f);
             var back = new GameObject("Back", typeof(RectTransform), typeof(Image), typeof(Button));
             back.transform.SetParent(transform, false); Anchor((RectTransform)back.transform, 0.02f, 0.01f, 0.22f, 0.12f);
             back.GetComponent<Image>().preserveAspect = true;
@@ -58,11 +57,11 @@ namespace Pepeyo.Modding.UI
         {
             Clear(tabBar);
             var row = tabBar.gameObject.GetComponent<HorizontalLayoutGroup>() ?? tabBar.gameObject.AddComponent<HorizontalLayoutGroup>();
-            row.childControlWidth = row.childControlHeight = true; row.childForceExpandWidth = true; row.spacing = 8;
+            row.childControlWidth = row.childControlHeight = true; row.childForceExpandWidth = true; row.spacing = 4;
             foreach (Tab t in Enum.GetValues(typeof(Tab)))
             {
                 var tt = t; int n = Count(t);
-                StudioKit.TextButton(tabBar, skin.font, (t == tab ? "[ " : "") + t.ToString().ToUpper() + " " + n + (t == tab ? " ]" : ""), 28, TextAnchor.MiddleCenter, 0,
+                StudioKit.TextButton(tabBar, skin.font, (t == tab ? "[ " : "") + t.ToString().ToUpper() + " " + n + (t == tab ? " ]" : ""), 24, TextAnchor.MiddleCenter, 0,
                     () => { tab = tt; page = 0; selected = null; Rebuild(); }, t == tab);
             }
             var l = NewList();
@@ -235,11 +234,11 @@ namespace Pepeyo.Modding.UI
             var row = new GameObject("Row", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             row.transform.SetParent(l, false);
             var h = row.GetComponent<HorizontalLayoutGroup>(); h.childControlWidth = h.childControlHeight = true; h.childForceExpandWidth = true; h.spacing = 10;
-            var le = row.GetComponent<LayoutElement>(); le.minHeight = 70; le.preferredHeight = 70;
+            var le = row.GetComponent<LayoutElement>(); le.minHeight = 60; le.preferredHeight = 60;
             var img = new GameObject("Thumb", typeof(RectTransform), typeof(Image), typeof(LayoutElement)); img.transform.SetParent(row.transform, false);
             var im = img.GetComponent<Image>(); im.sprite = thumb; im.preserveAspect = true; im.raycastTarget = false; im.enabled = thumb != null;
-            var ile = img.GetComponent<LayoutElement>(); ile.minWidth = ile.preferredWidth = 64; ile.minHeight = ile.preferredHeight = 64;
-            var b = StudioKit.TextButton(row.transform, skin.font, text, 28, TextAnchor.MiddleLeft, 0, click, emphasis);
+            var ile = img.GetComponent<LayoutElement>(); ile.minWidth = ile.preferredWidth = 54; ile.minHeight = ile.preferredHeight = 54;
+            var b = StudioKit.TextButton(row.transform, skin.font, text, 24, TextAnchor.MiddleLeft, 0, click, emphasis);
             b.AddComponent<LayoutElement>().flexibleWidth = 1;
         }
 
@@ -253,7 +252,7 @@ namespace Pepeyo.Modding.UI
             var content = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
             content.transform.SetParent(scroll.transform, false);
             var crt = (RectTransform)content.transform; crt.anchorMin = new Vector2(0, 1); crt.anchorMax = new Vector2(1, 1); crt.pivot = new Vector2(0.5f, 1); crt.offsetMin = crt.offsetMax = Vector2.zero;
-            var v = content.GetComponent<VerticalLayoutGroup>(); v.childControlHeight = v.childControlWidth = true; v.childForceExpandHeight = false; v.spacing = 4; v.padding = new RectOffset(12, 12, 8, 24);
+            var v = content.GetComponent<VerticalLayoutGroup>(); v.childControlHeight = v.childControlWidth = true; v.childForceExpandHeight = false; v.spacing = 3; v.padding = new RectOffset(10, 10, 6, 20);
             content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var sr = scroll.GetComponent<ScrollRect>(); sr.content = crt; sr.viewport = srt; sr.horizontal = false; sr.movementType = ScrollRect.MovementType.Clamped; sr.scrollSensitivity = 40;
             return content.transform;
@@ -261,16 +260,16 @@ namespace Pepeyo.Modding.UI
 
         private void Heading(Transform l, string text)
         {
-            var t = StudioKit.MakeText(l, skin.font, text, 32, TextAnchor.MiddleLeft, true);
-            var le = t.gameObject.AddComponent<LayoutElement>(); le.minHeight = 56; le.preferredHeight = 56;
+            var t = StudioKit.MakeText(l, skin.font, text, 27, TextAnchor.MiddleLeft, true);
+            var le = t.gameObject.AddComponent<LayoutElement>(); le.minHeight = 46; le.preferredHeight = 46;
         }
 
         private void Line(Transform l, string text, Action click, bool emphasis = false, int indent = 0)
         {
             GameObject go;
-            if (click != null) go = StudioKit.TextButton(l, skin.font, text, 28, TextAnchor.MiddleLeft, indent * 36f, click, emphasis);
-            else { var t = StudioKit.MakeText(l, skin.font, new string(' ', indent * 4) + text, 28, TextAnchor.MiddleLeft, emphasis); go = t.gameObject; }
-            var le = go.AddComponent<LayoutElement>(); le.minHeight = 50; le.preferredHeight = 50;
+            if (click != null) go = StudioKit.TextButton(l, skin.font, text, 24, TextAnchor.MiddleLeft, indent * 30f, click, emphasis);
+            else { var t = StudioKit.MakeText(l, skin.font, new string(' ', indent * 4) + text, 24, TextAnchor.MiddleLeft, emphasis); go = t.gameObject; }
+            var le = go.AddComponent<LayoutElement>(); le.minHeight = 42; le.preferredHeight = 42;
         }
 
         private RectTransform NewRect(string name, float x0, float y0, float x1, float y1)

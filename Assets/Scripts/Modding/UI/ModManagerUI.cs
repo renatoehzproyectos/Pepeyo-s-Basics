@@ -50,9 +50,9 @@ namespace Pepeyo.Modding.UI
             Btn("Import", skin.importZip, skin.importZipSel, 0.03f, 0.72f, 0.45f, 0.90f, null, true);
             Btn("Creator", skin.modCreator, skin.modCreatorSel, 0.55f, 0.72f, 0.97f, 0.90f, () => ModCreatorUI.Open(transform), false);
 
-            var filterBtn = StudioKit.TextButton(transform, skin.font, "SHOW: ALL", 30, TextAnchor.MiddleLeft, 8, () => { filter = (filter + 1) % 3; showCheck = false; Refresh(); }, true);
+            var filterBtn = StudioKit.TextButton(transform, skin.font, "SHOW: ALL", 26, TextAnchor.MiddleLeft, 8, () => { filter = (filter + 1) % 3; showCheck = false; Refresh(); }, true);
             Anchor((RectTransform)filterBtn.transform, 0.03f, 0.62f, 0.28f, 0.70f); filterLabel = filterBtn.GetComponentInChildren<Text>();
-            var libBtn = StudioKit.TextButton(transform, skin.font, "LIBRARY", 30, TextAnchor.MiddleCenter, 0, () => AssetLibraryUI.Open(transform), true);
+            var libBtn = StudioKit.TextButton(transform, skin.font, "LIBRARY", 26, TextAnchor.MiddleCenter, 0, () => AssetLibraryUI.Open(transform), true);
             Anchor((RectTransform)libBtn.transform, 0.29f, 0.62f, 0.48f, 0.70f);
             BuildList(0.03f, 0.13f, 0.48f, 0.62f);
             BuildDetails(0.52f, 0.13f, 0.97f, 0.70f);
@@ -83,10 +83,10 @@ namespace Pepeyo.Modding.UI
 
         private void BuildDetails(float x0, float y0, float x1, float y1)
         {
-            detailTitle = Label("", x0, y1 - 0.12f, x1, y1, 40, TextAnchor.MiddleLeft);
+            detailTitle = Label("", x0, y1 - 0.10f, x1, y1, 32, TextAnchor.MiddleLeft);
             var scroll = new GameObject("Details", typeof(RectTransform), typeof(Image), typeof(ScrollRect), typeof(RectMask2D));
             scroll.transform.SetParent(transform, false);
-            var srt = (RectTransform)scroll.transform; Anchor(srt, x0, y0 + 0.2f, x1, y1 - 0.12f);
+            var srt = (RectTransform)scroll.transform; Anchor(srt, x0, y0 + 0.2f, x1, y1 - 0.10f);
             scroll.GetComponent<Image>().color = new Color(0, 0, 0, 0.03f);
             var content = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
             content.transform.SetParent(scroll.transform, false);
@@ -94,7 +94,7 @@ namespace Pepeyo.Modding.UI
             detailContent.anchorMin = new Vector2(0, 1); detailContent.anchorMax = new Vector2(1, 1); detailContent.pivot = new Vector2(0.5f, 1);
             detailContent.offsetMin = detailContent.offsetMax = Vector2.zero;
             var v = content.GetComponent<VerticalLayoutGroup>();
-            v.childControlHeight = true; v.childControlWidth = true; v.childForceExpandHeight = false; v.spacing = 4; v.padding = new RectOffset(8, 8, 6, 16);
+            v.childControlHeight = true; v.childControlWidth = true; v.childForceExpandHeight = false; v.spacing = 3; v.padding = new RectOffset(8, 8, 4, 14);
             content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var sr = scroll.GetComponent<ScrollRect>();
             sr.content = detailContent; sr.horizontal = false; sr.movementType = ScrollRect.MovementType.Clamped; sr.scrollSensitivity = 40; sr.viewport = srt;
@@ -134,26 +134,26 @@ namespace Pepeyo.Modding.UI
         {
             var go = new GameObject("Row", typeof(RectTransform), typeof(Text), typeof(Button), typeof(LayoutElement));
             go.transform.SetParent(listContent, false);
-            go.GetComponent<LayoutElement>().minHeight = 52; go.GetComponent<LayoutElement>().preferredHeight = 52;
-            var t = go.GetComponent<Text>(); StyleText(t, 30, TextAnchor.MiddleLeft);
+            go.GetComponent<LayoutElement>().minHeight = 44; go.GetComponent<LayoutElement>().preferredHeight = 44;
+            var t = go.GetComponent<Text>(); StyleText(t, 26, TextAnchor.MiddleLeft);
             bool sel = mod != null && mod.Manifest.id == selectedId;
-            t.text = (sel ? "> " : "   ") + text; t.fontStyle = sel ? FontStyle.Bold : FontStyle.Normal;
+            t.text = (sel ? "> " : "   ") + text; t.fontStyle = sel ? FontStyle.Bold : FontStyle.Normal; if (sel) t.color = StudioKit.Accent;
             var b = go.GetComponent<Button>(); b.transition = Selectable.Transition.None; b.targetGraphic = t;
             if (mod != null) { var id = mod.Manifest.id; b.onClick.AddListener(() => { selectedId = id; deleteArmed = false; showCheck = false; Refresh(); }); }
         }
 
         private void DText(string text, bool bold = false)
         {
-            var t = StudioKit.MakeText(detailContent, skin.font, text, 26, TextAnchor.UpperLeft, bold);
+            var t = StudioKit.MakeText(detailContent, skin.font, text, 22, TextAnchor.UpperLeft, bold);
             var le = t.gameObject.AddComponent<LayoutElement>();
             t.verticalOverflow = VerticalWrapMode.Overflow; t.resizeTextForBestFit = false;
-            le.minHeight = 40; le.preferredHeight = Mathf.Max(40, 34 * Mathf.CeilToInt(text.Length / 26f));
+            le.minHeight = 34; le.preferredHeight = Mathf.Max(34, 28 * Mathf.CeilToInt(text.Length / 30f));
         }
 
         private void DButton(string text, Action click)
         {
-            var go = StudioKit.TextButton(detailContent, skin.font, text, 28, TextAnchor.MiddleLeft, 0, click, true);
-            var le = go.AddComponent<LayoutElement>(); le.minHeight = 48; le.preferredHeight = 48;
+            var go = StudioKit.TextButton(detailContent, skin.font, text, 24, TextAnchor.MiddleLeft, 0, click, true);
+            var le = go.AddComponent<LayoutElement>(); le.minHeight = 40; le.preferredHeight = 40;
         }
 
         private void ShowDetails(InstalledMod mod, List<InstalledMod> all)
