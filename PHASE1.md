@@ -32,3 +32,17 @@ Límites: zip 8 MB, 200 archivos, 4 MB/archivo, PNG ≤ 1024 px, sin rutas ".." 
 El botón se añade solo al PlayMenu de la escena MainMenu (si ya existe un botón con el texto "mod manager", lo reutiliza).
 Prueba rápida: importa `SampleMods/blue_shirt_baldi.zip` (Baldi con polera azul/pantalón verde) y `fast_baldi.zip`
 (depende del anterior), actívalos y empieza una partida.
+
+---
+# Fase 3 – Logic Creator
+
+Nuevo: `LogicEngine` (intérprete: evento → condiciones → acciones, solo datos), `ModValidator`, `LogicSchema` (catálogos cerrados),
+`UI/ModCreatorUI` (Studio: pestañas Info / Entities / Logic) y `UI/StudioKit` (texto Comic, subrayado al seleccionar).
+`mod.json` suma `entities[]` (copias de entidades con sus propios sprites/propiedades) y `logic[]` (reglas).
+Eventos: game.start, entity.spawned/despawned, notebook.collected, game.spoop_mode, game.finale_mode, game.exit_reached.
+Condiciones: notebooks_at_least, chance, entity_exists, property_compare.
+Acciones: spawn_entity, set_property, teleport, despawn_entity, log.
+Límites: 16 entidades creadas por mods a la vez, 64 ejecuciones por regla, ids reservados, máx. 128 reglas / 64 entidades.
+Clones de Baldi: mismo nombre de GameObject ("Baldi", así el juego lo reconoce) y heredan enojo, oído y cinta anti-oído del original.
+Entrada de texto: `window.prompt` en WebGL (funciona en móviles); campo uGUI en editor/escritorio.
+Ejemplo: `SampleMods/double_trouble.zip` (regla "cuando aparece Baldi → generar BaldiClone", 4 m a su lado hasta tener el Map Editor).

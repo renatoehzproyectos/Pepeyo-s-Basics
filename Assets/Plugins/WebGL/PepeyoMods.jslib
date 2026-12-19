@@ -41,6 +41,12 @@ mergeInto(LibraryManager.library, {
     document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 1000);
   },
+  // Text/number entry: the browser's own prompt works on phones where Unity has no text keyboard.
+  PepeyoMods_Prompt: function (goPtr, methodPtr, titlePtr, defPtr) {
+    var go = UTF8ToString(goPtr), method = UTF8ToString(methodPtr);
+    var r = window.prompt(UTF8ToString(titlePtr), UTF8ToString(defPtr));
+    if (r !== null) SendMessage(go, method, r);
+  },
   PepeyoMods_Sync: function () {
     try { if (typeof FS !== "undefined" && FS.syncfs) FS.syncfs(false, function () {}); } catch (e) {}
   }

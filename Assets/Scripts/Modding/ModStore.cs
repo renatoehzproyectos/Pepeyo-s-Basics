@@ -160,10 +160,10 @@ namespace Pepeyo.Modding
             if (manifest == null || !IdRegex.IsMatch(manifest.id ?? "")) return "mod.json: 'id' must be 3-40 chars of a-z 0-9 _ -";
             if (string.IsNullOrWhiteSpace(manifest.name)) manifest.name = manifest.id;
             foreach (var s in manifest.spriteOverrides ?? new SpriteOverride[0])
-            {
-                if (string.IsNullOrEmpty(s.target) || string.IsNullOrEmpty(s.file)) return "spriteOverrides: empty target/file.";
-                if (zip.GetEntry(s.file) == null) return "spriteOverrides: missing file " + s.file;
-            }
+                if (string.IsNullOrEmpty(s.target) || string.IsNullOrEmpty(s.file) || zip.GetEntry(s.file) == null) return "spriteOverrides: missing file " + s?.file;
+            var zipRef = zip;
+            var err = ModValidator.Check(manifest, f => zipRef.GetEntry(f) != null);
+            if (err != null) return err;
             return null;
         }
 
@@ -186,6 +186,51 @@ namespace Pepeyo.Modding
             var rootFull = Path.GetFullPath(root) + Path.DirectorySeparatorChar;
             if (!full.StartsWith(rootFull, StringComparison.Ordinal)) throw new InvalidDataException("Path escapes mod folder.");
             return full;
+        }
+
+
+        // ------------------------------------------------------------ authoring (Mod Creator)
+        public static ModResult Create(string id, string name)
+        {
+            if (!IdRegex.IsMatch(id ?? "")) return ModResult.Fail("Id must be 3-40 chars of a-z 0-9 _ -");
+            var dir = Path.Combine(Root, id);
+            if (Directory.Exists(dir)) return ModResult.Fail("A mod with that id already exists.");
+            Directory.CreateDirectory(dir);
+            var m = new ModManifest { id = id, name = string.IsNullOrWhiteSpace(name) ? id : name, author = "", description = "" };
+            File.WriteAllText(Path.Combine(dir, "mod.json"), JsonUtility.ToJson(m, true));
+            WebFileSystem.Sync(); Changed?.Invoke();
+            return ModResult.Success(id, "Created " + m.name);
+        }
+
+        /// <summary>Validates and writes mod.json of an installed mod.</summary>
+        public static ModResult Save(ModManifest m)
+        {
+            var dir = m != null && IdRegex.IsMatch(m.id ?? "") ? Path.Combine(Root, m.id) : null;
+            if (dir == null || !Directory.Exists(dir)) return ModResult.Fail("Mod not found.");
+            var err = ModValidator.Check(m, f => File.Exists(Path.Combine(dir, f)));
+            if (err != null) return ModResult.Fail(err);
+            File.WriteAllText(Path.Combine(dir, "mod.json"), JsonUtility.ToJson(m, true));
+            WebFileSystem.Sync(); Changed?.Invoke();
+            return ModResult.Success(m.id, "Saved.");
+        }
+
+        /// <summary>Copies the PNGs a source mod uses for <paramref name="baseEntity"/>'s sprites into this mod, returns the overrides.</summary>
+        public static SpriteOverride[] CopySprites(string sourceModId, string targetModId)
+        {
+            var list = new List<SpriteOverride>();
+            var srcDir = Path.Combine(Root, sourceModId); var dstDir = Path.Combine(Root, targetModId);
+            var src = ReadManifest(srcDir);
+            if (src == null || !Directory.Exists(dstDir)) return list.ToArray();
+            foreach (var so in src.spriteOverrides ?? new SpriteOverride[0])
+            {
+                var from = Path.Combine(srcDir, so.file);
+                if (!File.Exists(from)) continue;
+                var rel = "sprites/" + Path.GetFileName(so.file);
+                Directory.CreateDirectory(Path.Combine(dstDir, "sprites"));
+                File.Copy(from, Path.Combine(dstDir, rel), true);
+                list.Add(new SpriteOverride { target = so.target, file = rel });
+            }
+            return list.ToArray();
         }
 
         // ------------------------------------------------------------ delete / export

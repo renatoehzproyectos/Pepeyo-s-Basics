@@ -1,9 +1,21 @@
-﻿using UnityEngine;
+﻿using System.Collections.Generic;
+using UnityEngine;
 using UnityEngine.AI;
 using Pepeyo.Modding;
 
 public class BaldiScript : MonoBehaviour
 {
+	private void OnEnable()
+	{
+		if (isClone && !clones.Contains(this))
+		{
+			clones.Add(this);
+		}
+	}
+	private void OnDisable()
+	{
+		clones.Remove(this);
+	}
 	private void Start()
 	{
 		baldiAudio = GetComponent<AudioSource>(); //Get The Baldi Audio Source(Used mostly for the slap sound)
@@ -117,6 +129,13 @@ public class BaldiScript : MonoBehaviour
 	}
 	public void GetAngry(float value)
 	{
+		if (!isClone) //Clones made by mods copy everything the original Baldi feels
+		{
+			for (int i = 0; i < clones.Count; i++)
+		{
+			clones[i].GetAngry(value);
+		}
+		}
 		baldiAnger += value; // Increase Baldi's anger by the value provided
 		if (baldiAnger < 0.5f) //Cap Baldi anger at a minimum of 0.5
 		{
@@ -126,10 +145,24 @@ public class BaldiScript : MonoBehaviour
 	}
 	public void GetTempAngry(float value)
 	{
+		if (!isClone) //Clones made by mods copy everything the original Baldi feels
+		{
+			for (int i = 0; i < clones.Count; i++)
+		{
+			clones[i].GetTempAngry(value);
+		}
+		}
 		baldiTempAnger += value; //Increase Baldi's Temporary Anger
 	}
 	public void Hear(Vector3 soundLocation, float priority)
 	{
+		if (!isClone) //Clones made by mods copy everything the original Baldi feels
+		{
+			for (int i = 0; i < clones.Count; i++)
+		{
+			clones[i].Hear(soundLocation, priority);
+		}
+		}
 		if (!antiHearing && priority >= currentPriority) //If anti-hearing is not active and the priority is greater then the priority of the current sound
 		{
 			agent.SetDestination(soundLocation); //Go to that sound
@@ -138,10 +171,19 @@ public class BaldiScript : MonoBehaviour
 	}
 	public void ActivateAntiHearing(float t)
 	{
+		if (!isClone) //Clones made by mods copy everything the original Baldi feels
+		{
+			for (int i = 0; i < clones.Count; i++)
+		{
+			clones[i].ActivateAntiHearing(t);
+		}
+		}
 		Wander(); //Start wandering
 		antiHearing = true; //Set the antihearing variable to true for other scripts
 		antiHearingTime = t; //Set the time the tape's effect on baldi will last
 	}
+	public bool isClone;
+	private static readonly List<BaldiScript> clones = new List<BaldiScript>();
 	public bool db;
 	[Expose("Base time", Min = 0f, Max = 60f, Group = "Baldi")]
 	public float baseTime;

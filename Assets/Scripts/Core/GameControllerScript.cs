@@ -21,6 +21,7 @@ public class GameControllerScript : MonoBehaviour
 		UpdateNotebookCount(); //Update the notebook count
 		itemSelected = 0; //Set selection to item slot 0(the first item slot)
 		gameOverDelay = 0.5f;
+		EventBus.Publish(GameEvents.GameStart);
 	}
 	private void Update()
 	{

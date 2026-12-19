@@ -85,6 +85,7 @@ namespace Pepeyo.Modding
     /// <summary>Closed catalog of event names (the Logic Creator will list exactly these).</summary>
     public static class GameEvents
     {
+        public const string GameStart = "game.start";                // the school scene finished loading
         public const string EntitySpawned = "entity.spawned";        // an EntityId became active
         public const string EntityDespawned = "entity.despawned";
         public const string NotebookCollected = "notebook.collected"; // Args["count"] = total

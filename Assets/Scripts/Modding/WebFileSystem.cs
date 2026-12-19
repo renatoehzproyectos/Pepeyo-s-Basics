@@ -10,6 +10,9 @@ namespace Pepeyo.Modding
         [DllImport("__Internal")] private static extern void PepeyoMods_PickZip(string gameObject, string okMethod, string errMethod, int maxBytes);
         [DllImport("__Internal")] private static extern void PepeyoMods_Download(string fileName, byte[] data, int length);
         [DllImport("__Internal")] private static extern void PepeyoMods_Sync();
+        [DllImport("__Internal")] private static extern void PepeyoMods_Prompt(string gameObject, string method, string title, string defaultValue);
+        public static bool HasNativePrompt => true;
+        public static void Prompt(string go, string method, string title, string def) => PepeyoMods_Prompt(go, method, title, def ?? "");
         public static void PickZip(string go, string ok, string err, int maxBytes) => PepeyoMods_PickZip(go, ok, err, maxBytes);
         public static void Download(string fileName, byte[] data) => PepeyoMods_Download(fileName, data, data.Length);
         public static void Sync() => PepeyoMods_Sync();
@@ -32,6 +35,8 @@ namespace Pepeyo.Modding
             System.IO.File.WriteAllBytes(path, data);
             Debug.Log("[Mods] Exported to " + path);
         }
+        public static bool HasNativePrompt => false;
+        public static void Prompt(string go, string method, string title, string def) { }
         public static void Sync() { }
 #endif
     }

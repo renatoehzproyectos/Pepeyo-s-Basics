@@ -44,7 +44,7 @@ namespace Pepeyo.Modding.UI
 
             Label("Mod manager", 0.05f, 0.93f, 0.95f, 1f, 54, TextAnchor.MiddleCenter);
             Btn("Import", skin.importZip, skin.importZipSel, 0.03f, 0.72f, 0.45f, 0.90f, null, true);
-            Btn("Creator", skin.modCreator, skin.modCreatorSel, 0.55f, 0.72f, 0.97f, 0.90f, () => Say("The Mod Creator arrives in the next phase."), false, 0.55f);
+            Btn("Creator", skin.modCreator, skin.modCreatorSel, 0.55f, 0.72f, 0.97f, 0.90f, () => ModCreatorUI.Open(transform), false);
 
             Label("All of your mods", 0.04f, 0.62f, 0.48f, 0.70f, 34, TextAnchor.MiddleLeft);
             BuildList(0.03f, 0.13f, 0.48f, 0.62f);
