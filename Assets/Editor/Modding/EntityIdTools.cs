@@ -62,9 +62,14 @@ namespace Pepeyo.Editor.Modding
 
         /// <summary>One click: assigns IDs in every Build Settings scene, saves them, then exports the Asset Catalog with previews.</summary>
         [MenuItem("Pepeyo/Modding/PREPARE EVERYTHING (IDs + Asset Catalog)")]
-        public static void PrepareAll()
+        public static void PrepareAll() => Prepare(true);
+
+        /// <summary>Headless entry for CI: -executeMethod Pepeyo.Editor.Modding.EntityIdTools.PrepareAllCI</summary>
+        public static void PrepareAllCI() => Prepare(false);
+
+        private static void Prepare(bool interactive)
         {
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            if (interactive && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             var setup = EditorSceneManager.GetSceneManagerSetup();
             int total = 0;
             try
@@ -80,7 +85,7 @@ namespace Pepeyo.Editor.Modding
             finally { if (setup != null && setup.Length > 0) EditorSceneManager.RestoreSceneManagerSetup(setup); }
             Debug.Log("[Modding] " + total + " new EntityId(s) in all scenes. Exporting catalog...");
             AssetCatalogExporter.WithPreviews();
-            EditorUtility.DisplayDialog("Pepeyo modding", "Done. Now build the game again (Build Settings > WebGL).", "OK");
+            if (interactive) EditorUtility.DisplayDialog("Pepeyo modding", "Done. Now build the game again (Build Settings > WebGL).", "OK");
         }
 
         [MenuItem("Pepeyo/Modding/Validate Entity IDs (open scene)")]

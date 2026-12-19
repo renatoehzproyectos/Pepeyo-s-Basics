@@ -27,7 +27,7 @@ namespace Pepeyo.Editor.Modding
 
         private static void Export(bool withRefs)
         {
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             var setup = EditorSceneManager.GetSceneManagerSetup();
             var data = new CatalogData { generated = DateTime.UtcNow.ToString("o"), gameVersion = Application.version };
             var spriteObjs = new List<Sprite>(); var soundObjs = new List<AudioClip>();
