@@ -25,7 +25,7 @@ namespace Pepeyo.Editor.Modding
         };
 
         [MenuItem("Pepeyo/Modding/Assign Entity IDs (open scene)")]
-        public static void AssignOpenScene()
+        public static int AssignOpenScene()
         {
             int added = 0;
             var used = new HashSet<string>(
@@ -57,6 +57,30 @@ namespace Pepeyo.Editor.Modding
             }
             if (added > 0) EditorSceneManager.MarkAllScenesDirty();
             Debug.Log("[Modding] Assigned " + added + " new EntityId(s). Save the scene to keep them.");
+            return added;
+        }
+
+        /// <summary>One click: assigns IDs in every Build Settings scene, saves them, then exports the Asset Catalog with previews.</summary>
+        [MenuItem("Pepeyo/Modding/PREPARE EVERYTHING (IDs + Asset Catalog)")]
+        public static void PrepareAll()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            var setup = EditorSceneManager.GetSceneManagerSetup();
+            int total = 0;
+            try
+            {
+                foreach (var sc in EditorBuildSettings.scenes.Where(x => x.enabled))
+                {
+                    EditorSceneManager.OpenScene(sc.path, OpenSceneMode.Single);
+                    int n = AssignOpenScene();
+                    total += n;
+                    if (n > 0) EditorSceneManager.SaveOpenScenes();
+                }
+            }
+            finally { if (setup != null && setup.Length > 0) EditorSceneManager.RestoreSceneManagerSetup(setup); }
+            Debug.Log("[Modding] " + total + " new EntityId(s) in all scenes. Exporting catalog...");
+            AssetCatalogExporter.WithPreviews();
+            EditorUtility.DisplayDialog("Pepeyo modding", "Done. Now build the game again (Build Settings > WebGL).", "OK");
         }
 
         [MenuItem("Pepeyo/Modding/Validate Entity IDs (open scene)")]

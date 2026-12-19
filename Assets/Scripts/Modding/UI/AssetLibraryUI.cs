@@ -58,7 +58,6 @@ namespace Pepeyo.Modding.UI
             Clear(tabBar);
             var row = tabBar.gameObject.GetComponent<HorizontalLayoutGroup>() ?? tabBar.gameObject.AddComponent<HorizontalLayoutGroup>();
             row.childControlWidth = row.childControlHeight = true; row.childForceExpandWidth = true; row.spacing = 8;
-            var d = AssetCatalog.Data;
             foreach (Tab t in Enum.GetValues(typeof(Tab)))
             {
                 var tt = t; int n = Count(t);

@@ -18,7 +18,8 @@ namespace Pepeyo.Modding.UI
             var t = go.GetComponent<Text>();
             t.font = font; t.fontSize = size; t.alignment = anchor; t.color = Color.black; t.text = text;
             t.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
-            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate; t.raycastTarget = false;
+            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow; t.raycastTarget = false;
+            t.resizeTextForBestFit = true; t.resizeTextMinSize = 12; t.resizeTextMaxSize = size;   // shrinks instead of disappearing when the box is small
             return t;
         }
 

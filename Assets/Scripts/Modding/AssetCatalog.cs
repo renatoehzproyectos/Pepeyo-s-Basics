@@ -52,7 +52,8 @@ namespace Pepeyo.Modding
         private static Dictionary<string, CatalogEntity> byId;
 
         public static bool Loaded { get { Ensure(); return data != null; } }
-        public static CatalogData Data { get { Ensure(); return data ?? (data = new CatalogData()); } }
+        private static readonly CatalogData Empty = new CatalogData();
+        public static CatalogData Data { get { Ensure(); return data ?? Empty; } }
         public static bool HasPreviews { get { Ensure(); return refs != null; } }
 
         private static void Ensure()
