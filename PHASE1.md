@@ -82,3 +82,10 @@ agentes NavMesh, HUD, controles táctiles, música, oclusión), muestra a todos 
 Ver `MODDING.md`: sonidos (.wav), importar PNG/WAV, propiedades del jugador y de todos los personajes/objetos, nuevos eventos/condiciones/acciones,
 Mod Creator con categorías y subcategorías, Mod Manager con orden de carga/Check/duplicar, Asset Library con "use in a mod" y Prefabs.
 Nuevos: `WavTools`, `ModCheck`, `ModSpeedScale`, `ModOverlay`. Eventos publicados por el juego: `item.collected` (GameControllerScript.CollectItem), `door.opened` (DoorScript.OpenDoor).
+
+---
+# Fase 5 – Ficha por entidad (ENTITIES > Sheet)
+Solo cambia `UI/ModCreatorUI.cs` (la categoría CHARACTERS pasa a ENTITIES y gana la pestaña Sheet; Copies y Tuning siguen igual).
+Una entidad elegida concentra copias (xN), sprites, sonidos, propiedades (con `max`/`inf`), reglas rápidas y activar/exportar.
+BuildSprites/BuildSounds aceptan un filtro por entidad; el formato de mod.json no cambia (los mods existentes funcionan igual).
+Pendiente (siguientes fases): evento "intento de abrir puerta", soda infinita (propiedad de ítems), reglas rápidas generales (mensaje, ítem), cambio de sprites en bloque.

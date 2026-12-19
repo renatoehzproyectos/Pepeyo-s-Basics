@@ -15,7 +15,7 @@ Los mods del formato 1 siguen funcionando sin cambios.
 |---|---|---|
 | INFO | Details, Dependencies | nombre, versión, autor, descripción; mods requeridos |
 | ASSETS | Sprites, Sounds, Library | reemplazar cualquier sprite o sonido (importar PNG/WAV o partir de uno del juego) |
-| CHARACTERS | Copies, Tuning | copias de personajes con sus propios sprites/sonidos/propiedades; cambiar propiedades de personajes y del jugador |
+| ENTITIES | **Sheet**, Copies, Tuning | **Sheet = ficha por entidad** (ver abajo). Copies/Tuning: la vista clásica por categoría |
 | WORLD | Map, Objects | Map Editor sobre la escuela real; propiedades de puertas, cuadernos, etc. |
 | LOGIC | Rules, Guide | reglas WHEN / IF / THEN con listas buscables; guía de todos los bloques |
 | FINISH | Check, Share | revisión de problemas y limpieza; exportar .zip, copiar, activar, borrar |
@@ -36,6 +36,14 @@ Los mods del formato 1 siguen funcionando sin cambios.
 }
 ```
 `target` es el nombre original del sprite/clip (míralo en la Asset Library). Los reemplazos de sprites conservan el tamaño en pantalla y las animaciones.
+
+## Ficha por entidad (ENTITIES > Sheet) – Fase 1
+Eliges una entidad (Baldi, Player, una puerta, una copia tuya…) y en una sola pantalla tienes:
+- **Copies**: copiar la entidad 1 a 8 veces de una vez (Baldi2, Baldi3…) o con nombre propio (Idlab). Una copia de una copia hereda sprites, sonidos y propiedades.
+- **Sprites / Sounds**: solo los de esa entidad; *REPLACE A SPRITE/SOUND WITH MY PNG/WAV* (eliges cuál y subes el archivo).
+- **Properties**: cambiar una propiedad; escribe `max` (o `inf`) para el valor más alto permitido y `min` para el más bajo. Si la entidad tiene copias, pregunta si se aplica a una sola o a toda la familia.
+- **Rules**: reglas que mencionan a la entidad (abrir en LOGIC) y dos atajos que arman la regla por ti: *WHEN … THEN CHANGE A PROPERTY* y *WHEN … THEN MAKE IT APPEAR* (coordenadas, punto en el mapa o junto a Baldi). Con "notebook collected" pregunta cuántos cuadernos.
+- **Finish**: activar/desactivar y exportar .zip sin cambiar de pestaña.
 
 ## Novedades de la versión final
 - **Sonidos**: `soundOverrides` global y por copia. Solo `.wav` (PCM 8/16/24/32 bit o float, mono/estéreo, 8–48 kHz, máx. 90 s).
