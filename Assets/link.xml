@@ -1,4 +1,0 @@
-<linker>
-  <!-- Keep [Expose]d members and modding types for IL2CPP / WebGL stripping. -->
-  <assembly fullname="Assembly-CSharp" preserve="all"/>
-</linker>
