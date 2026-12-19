@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using System.Collections;
 using UnityEngine.SceneManagement;
+using Pepeyo.Modding;
 
 public class GameControllerScript : MonoBehaviour
 {
@@ -155,6 +156,7 @@ public class GameControllerScript : MonoBehaviour
 	{
 		notebooks++;
 		UpdateNotebookCount();
+		EventBus.Publish(new GameEvent(GameEvents.NotebookCollected, args: new System.Collections.Generic.Dictionary<string, object> { { "count", notebooks } }));
 	}
 	/// <summary>True while the pause menu is open (read by the touch HUD).</summary>
 	public bool IsPaused
@@ -214,6 +216,7 @@ public class GameControllerScript : MonoBehaviour
 	public void ActivateSpoopMode()
 	{
 		spoopMode = true; //Tells the game its time for spoop
+		EventBus.Publish(GameEvents.SpoopMode);
 		entrance_0.Lower(); //Lowers all the exits
 		entrance_1.Lower();
 		entrance_2.Lower();
@@ -234,6 +237,7 @@ public class GameControllerScript : MonoBehaviour
 	private void ActivateFinaleMode()
 	{
 		finaleMode = true;
+		EventBus.Publish(GameEvents.FinaleMode);
 		entrance_0.Raise(); //Raise all the enterances(make them appear)
 		entrance_1.Raise();
 		entrance_2.Raise();
@@ -561,6 +565,7 @@ public class GameControllerScript : MonoBehaviour
 	public void ExitReached()
 	{
 		exitsReached++;
+		EventBus.Publish(GameEvents.ExitReached);
 		if (exitsReached == 1)
 		{
 			RenderSettings.ambientLight = Color.red; //Make everything red

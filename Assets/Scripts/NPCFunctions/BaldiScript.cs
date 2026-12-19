@@ -1,5 +1,6 @@
 ﻿using UnityEngine;
 using UnityEngine.AI;
+using Pepeyo.Modding;
 
 public class BaldiScript : MonoBehaviour
 {
@@ -142,20 +143,27 @@ public class BaldiScript : MonoBehaviour
 		antiHearingTime = t; //Set the time the tape's effect on baldi will last
 	}
 	public bool db;
+	[Expose("Base time", Min = 0f, Max = 60f, Group = "Baldi")]
 	public float baseTime;
+	[Expose("Speed", Min = 0f, Max = 500f, Group = "Baldi")]
 	public float speed;
 	public float timeToMove;
 	public float baldiAnger;
 	public float baldiTempAnger;
 	public float baldiWait;
+	[Expose("Speed scale", Min = 0.1f, Max = 20f, Group = "Baldi")]
 	public float baldiSpeedScale;
 	private float moveFrames;
 	private float currentPriority;
 	public bool antiHearing;
 	public float antiHearingTime;
+	[Expose("Vibration distance", Min = 0f, Max = 200f, Group = "Baldi")]
 	public float vibrationDistance;
+	[Expose("Anger rate", Min = -5f, Max = 5f, Group = "Baldi")]
 	public float angerRate;
+	[Expose("Anger rate growth", Min = -1f, Max = 1f, Group = "Baldi")]
 	public float angerRateRate;
+	[Expose("Anger frequency (s)", Min = 1f, Max = 600f, Group = "Baldi")]
 	public float angerFrequency;
 	public float timeToAnger;
 	public bool endless;
