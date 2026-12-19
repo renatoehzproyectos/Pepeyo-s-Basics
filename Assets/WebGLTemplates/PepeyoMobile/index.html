@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Pepeyo's Basics">
+  <meta name="theme-color" content="#000000">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="TemplateData/favicon.png">
+  <link rel="apple-touch-icon" href="TemplateData/apple-touch-icon.png">
+  <link rel="stylesheet" href="TemplateData/style.css">
+</head>
+<body>
+  <div id="unity-container"><canvas id="unity-canvas" tabindex="-1"></canvas></div>
+  <div id="unity-warning"></div>
+  <button id="fs-btn" title="Fullscreen">&#x26F6;</button>
+
+  <div id="loader" class="overlay">
+    <div style="font-size:30px;text-transform:uppercase">{{{ PRODUCT_NAME }}}</div>
+    <div id="unity-loading-bar"><div id="unity-progress-bar-empty"><div id="unity-progress-bar-full"></div></div></div>
+    <button id="start-button">Tap to play</button>
+    <div id="hint"></div>
+  </div>
+
+  <div id="rotate" class="overlay"><div><div style="text-transform:uppercase">Please rotate your device</div></div></div>
+
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var forced = params.get("mobile") || params.get("touch");
+  var isTouch = forced === "1" ? true : forced === "0" ? false :
+      (window.matchMedia("(pointer: coarse)").matches || window.matchMedia("(hover: none)").matches ||
+       (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+  var isIPhone = /iPhone|iPod/.test(navigator.userAgent);
+  var standalone = window.navigator.standalone || window.matchMedia("(display-mode: fullscreen)").matches;
+  var body = document.body, canvas = document.getElementById("unity-canvas");
+  if (isTouch) body.classList.add("touch");
+
+  // ---- orientation / viewport ----
+  function onResize() {
+    body.classList.toggle("portrait", window.innerHeight > window.innerWidth);
+  }
+  window.addEventListener("resize", onResize);
+  window.addEventListener("orientationchange", function () { setTimeout(onResize, 150); });
+  onResize();
+
+  // ---- block browser gestures (zoom, pull-to-refresh, context menu, double-tap) ----
+  ["gesturestart", "gesturechange", "gestureend", "contextmenu", "dblclick"].forEach(function (e) {
+    document.addEventListener(e, function (ev) { ev.preventDefault(); }, { passive: false });
+  });
+  document.addEventListener("touchmove", function (ev) { if (ev.touches.length > 1 || isTouch) ev.preventDefault(); }, { passive: false });
+
+  // ---- helpers ----
+  var wakeLock = null;
+  function requestWake() {
+    try { if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (l) { wakeLock = l; }).catch(function () {}); } catch (e) {}
+  }
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible" && started) requestWake(); });
+  function goFullscreen() {
+    var el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen;
+    try {
+      if (rq && !document.fullscreenElement) {
+        var p = rq.call(el);
+        var lock = function () { try { screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape").catch(function () {}); } catch (e) {} };
+        if (p && p.then) p.then(lock).catch(function () {}); else lock();
+      }
+    } catch (e) {}
+  }
+  document.getElementById("fs-btn").addEventListener("click", function () {
+    if (document.fullscreenElement) document.exitFullscreen(); else goFullscreen();
+  });
+
+  // ---- Unity config ----
+  var buildUrl = "Build";
+  var loaderUrl = buildUrl + "/{{{ LOADER_FILENAME }}}";
+  var config = {
+    dataUrl: buildUrl + "/{{{ DATA_FILENAME }}}",
+    frameworkUrl: buildUrl + "/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_WASM
+    codeUrl: buildUrl + "/{{{ CODE_FILENAME }}}",
+#endif
+#if MEMORY_FILENAME
+    memoryUrl: buildUrl + "/{{{ MEMORY_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+    symbolsUrl: buildUrl + "/{{{ SYMBOLS_FILENAME }}}",
+#endif
+    streamingAssetsUrl: "StreamingAssets",
+    companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+    productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+    productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+    // Cap render resolution on phones: big win for frame rate/battery, fits the game's retro look.
+    devicePixelRatio: (function () {
+      var o = parseFloat(params.get("dpr"));
+      if (o > 0) return o;
+      var d = window.devicePixelRatio || 1;
+      return isTouch ? Math.min(d, 1.5) : d;
+    })(),
+    matchWebGLToCanvasSize: true
+  };
+
+  var started = false, loaded = false, instance = null;
+  var bar = document.getElementById("unity-progress-bar-full");
+  var startBtn = document.getElementById("start-button");
+  var hint = document.getElementById("hint");
+  if (isTouch && isIPhone && !standalone) hint.textContent = "Tip: Share \u2192 Add to Home Screen for a true fullscreen experience.";
+
+  function begin() {
+    if (started) return;
+    started = true;
+    if (isTouch) { goFullscreen(); requestWake(); }       // user gesture: fullscreen, orientation lock, audio unlock
+    document.getElementById("loader").style.display = "none";
+    canvas.focus();
+  }
+  startBtn.addEventListener("click", begin);
+  startBtn.addEventListener("touchend", function (e) { e.preventDefault(); begin(); });
+
+  var script = document.createElement("script");
+  script.src = loaderUrl;
+  script.onload = function () {
+    createUnityInstance(canvas, config, function (progress) { bar.style.width = 100 * progress + "%"; })
+      .then(function (u) {
+        instance = u; loaded = true;
+        document.getElementById("unity-loading-bar").style.display = "none";
+        if (isTouch) { startBtn.style.display = "inline-block"; }   // gate behind a tap on touch devices
+        else begin();
+      })
+      .catch(function (msg) { alert(msg); });
+  };
+  document.body.appendChild(script);
+})();
+</script>
+</body>
+</html>
