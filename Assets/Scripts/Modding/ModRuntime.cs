@@ -21,6 +21,7 @@ namespace Pepeyo.Modding
         private readonly Dictionary<(string, Sprite), Sprite> replacements = new Dictionary<(string, Sprite), Sprite>();
         private readonly HashSet<Sprite> replacementSet = new HashSet<Sprite>();
         private readonly List<PropertyOverride> props = new List<PropertyOverride>();
+        private readonly List<MapPatch> mapPatches = new List<MapPatch>();
 
         private struct SpriteTarget { public SpriteRenderer R; public string Owner; }
         private struct ImageTarget { public Image I; }
@@ -56,7 +57,7 @@ namespace Pepeyo.Modding
 
         public void Reload()
         {
-            globalSprites.Clear(); entitySprites.Clear(); props.Clear();
+            globalSprites.Clear(); entitySprites.Clear(); props.Clear(); mapPatches.Clear();
             foreach (var t in textures.Values) if (t != null) Destroy(t);
             foreach (var s in replacements.Values) if (s != null) Destroy(s);
             textures.Clear(); replacements.Clear(); replacementSet.Clear();
@@ -71,6 +72,7 @@ namespace Pepeyo.Modding
                     if (File.Exists(path)) globalSprites[so.target] = path;
                 }
                 foreach (var po in mod.Manifest.propertyOverrides ?? new PropertyOverride[0]) props.Add(po);
+                foreach (var mp in mod.Manifest.mapPatches ?? new MapPatch[0]) mapPatches.Add(mp);
                 foreach (var def in mod.Manifest.entities ?? new EntityDef[0])
                 {
                     var map = new Dictionary<string, string>();
@@ -106,7 +108,7 @@ namespace Pepeyo.Modding
         }
 
         // ---------------------------------------------------------------- properties
-        private void OnEntitySpawned(GameEvent e) { var ent = EntityId.Find(e.EntityId); if (ent != null) ApplyProps(ent); nextScan = 0f; }
+        private void OnEntitySpawned(GameEvent e) { if (MapEditorSession.Active) return; var ent = EntityId.Find(e.EntityId); if (ent != null) ApplyProps(ent); nextScan = 0f; }
 
         private void ApplyProps(EntityId e)
         {
@@ -116,11 +118,16 @@ namespace Pepeyo.Modding
         }
 
         // ---------------------------------------------------------------- scenes / logic tick
-        private void OnSceneLoaded(Scene s, LoadSceneMode m) { Logic.ResetGameState(); nextScan = 0f; }
+        private void OnSceneLoaded(Scene s, LoadSceneMode m)
+        {
+            Logic.ResetGameState(); nextScan = 0f;
+            // runs before any Start(), so moved NPCs/objects begin the game in their new place
+            if (!MapEditorSession.Active) MapPatcher.Apply(mapPatches.FindAll(p => p.scene == s.name), null, true);
+        }
 
         private void Update()
         {
-            Logic.Tick();
+            if (!MapEditorSession.Active) Logic.Tick();
             if ((globalSprites.Count == 0 && entitySprites.Count == 0) || Time.unscaledTime < nextScan) return;
             nextScan = Time.unscaledTime + 1f;
             spriteTargets.Clear(); imageTargets.Clear();

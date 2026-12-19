@@ -55,6 +55,11 @@ namespace Pepeyo.Modding.UI
             ModManagerUI.SetSprites(button, skin.modManager, skin.modManagerSel);
             button.onClick.RemoveAllListeners();
             button.onClick.AddListener(() => ModManagerUI.Open(playMenu));
+            if (MapEditorSession.ReopenStudio)                    // coming back from the Map Editor: reopen the Studio where it was
+            {
+                MapEditorSession.ReopenStudio = false;
+                ModCreatorUI.Open(playMenu, MapEditorSession.ModId, MapEditorSession.ReopenTab, MapEditorSession.ReopenRule);
+            }
         }
 
         private static Button FindPlaceholder(RectTransform playMenu)

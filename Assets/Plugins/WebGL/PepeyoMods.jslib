@@ -35,7 +35,7 @@ mergeInto(LibraryManager.library, {
   },
   PepeyoMods_Download: function (namePtr, dataPtr, length) {
     var name = UTF8ToString(namePtr);
-    var blob = new Blob([HEAPU8.slice(dataPtr, dataPtr + length)], { type: "application/zip" });
+    var blob = new Blob([HEAPU8.slice(dataPtr, dataPtr + length)], { type: name.toLowerCase().endsWith(".png") ? "image/png" : "application/zip" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = name; a.style.display = "none";
     document.body.appendChild(a); a.click();
@@ -46,6 +46,18 @@ mergeInto(LibraryManager.library, {
     var go = UTF8ToString(goPtr), method = UTF8ToString(methodPtr);
     var r = window.prompt(UTF8ToString(titlePtr), UTF8ToString(defPtr));
     if (r !== null) SendMessage(go, method, r);
+  },
+  PepeyoMods_Copy: function (ptr) {
+    var text = UTF8ToString(ptr);
+    function fallback() {
+      var ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(fallback); else fallback();
+    } catch (e) { fallback(); }
   },
   PepeyoMods_Sync: function () {
     try { if (typeof FS !== "undefined" && FS.syncfs) FS.syncfs(false, function () {}); } catch (e) {}

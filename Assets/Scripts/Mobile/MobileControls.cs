@@ -133,6 +133,7 @@ public class MobileControls : MonoBehaviour
 
     private void AutoPause()
     {
+        if (Pepeyo.Modding.MapEditorSession.Active) return;
         if (!MobileInput.Enabled) return;
         ReleaseAll();
         RefreshSceneRefs();
@@ -145,6 +146,11 @@ public class MobileControls : MonoBehaviour
     // ==========================================================================================
     private void Update()
     {
+        if (Pepeyo.Modding.MapEditorSession.Active) //the Map Editor draws its own touch UI
+        {
+            if (built && canvas.gameObject.activeSelf) canvas.gameObject.SetActive(false);
+            return;
+        }
         if (!MobileInput.Enabled)
         {
             if (Input.touchCount > 0)

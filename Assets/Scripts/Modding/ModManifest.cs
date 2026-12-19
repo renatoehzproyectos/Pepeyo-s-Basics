@@ -16,6 +16,7 @@ namespace Pepeyo.Modding
         public PropertyOverride[] propertyOverrides = new PropertyOverride[0]; // on existing entities
         public EntityDef[] entities = new EntityDef[0];                        // new entities (duplicates of existing ones)
         public LogicRule[] logic = new LogicRule[0];                           // event -> conditions -> actions
+        public MapPatch[] mapPatches = new MapPatch[0];                        // changes to the school map (Map Editor)
     }
 
     [Serializable]
@@ -75,6 +76,18 @@ namespace Pepeyo.Modding
         public float offsetX, offsetY, offsetZ;
     }
 
+    /// <summary>A change to one object of the map, found by its hierarchy path (see MapPath). Values are world-space.</summary>
+    [Serializable]
+    public class MapPatch
+    {
+        public string scene = "School";
+        public string path;               // e.g. "Environment/Objects/Locker#3"
+        public bool move; public float x, y, z;
+        public bool rotate; public float rx, ry, rz;
+        public int active = -1;           // -1 untouched, 0 hide, 1 show
+        public bool blockAI;              // add a carving NavMeshObstacle so Baldi and co. path around it
+    }
+
     public class InstalledMod
     {
         public ModManifest Manifest;
@@ -97,7 +110,9 @@ namespace Pepeyo.Modding
         public static readonly string[] Ops = { "==", "!=", ">=", "<=", ">", "<" };
 
         // Templates that exist in the school scene (ids from the Assign Entity IDs tool). Phase 4 replaces this with catalog.json.
-        public static readonly string[] BaseEntities = { "Baldi", "Playtime", "Principal", "Bully", "FirstPrize", "Crafters", "Sweep" };
+        private static readonly string[] FallbackEntities = { "Baldi", "Playtime", "Principal", "Bully", "FirstPrize", "Crafters", "Sweep" };
+        /// <summary>Characters that can be duplicated: from catalog.json when it exists, otherwise a built-in list.</summary>
+        public static string[] BaseEntities => AssetCatalog.TemplateIds() ?? FallbackEntities;
 
         public static readonly string[] BaldiKeys =
         {
@@ -105,7 +120,12 @@ namespace Pepeyo.Modding
             "BaldiScript.angerRateRate", "BaldiScript.angerFrequency", "BaldiScript.vibrationDistance",
         };
 
-        public static string[] KeysFor(string entity) => entity != null && entity.StartsWith("Baldi") ? BaldiKeys : new string[0];
+        public static string[] KeysFor(string entity)
+        {
+            var fromCatalog = AssetCatalog.KeysFor(entity);
+            if (fromCatalog != null) return fromCatalog;
+            return entity != null && entity.StartsWith("Baldi") ? BaldiKeys : new string[0];
+        }
 
         public static string Label(string technical)
         {

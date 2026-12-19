@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Text.RegularExpressions;
 using UnityEngine;
 
@@ -231,6 +232,41 @@ namespace Pepeyo.Modding
                 list.Add(new SpriteOverride { target = so.target, file = rel });
             }
             return list.ToArray();
+        }
+
+        /// <summary>
+        /// Creates a ready-to-edit mod from a catalog entity: a copy entity ("{id}Copy") whose sprite overrides are PNGs
+        /// of the original sprites. Edit the PNGs (same names and sizes), re-import, done.
+        /// </summary>
+        public static ModResult CreateEntityTemplate(CatalogEntity ent)
+        {
+            if (ent == null || !ent.isEntity) return ModResult.Fail("Only characters can be duplicated.");
+            if (!AssetCatalog.HasPreviews) return ModResult.Fail("Export the catalog 'with previews' in Unity first.");
+            var slug = new string(ent.id.ToLowerInvariant().Where(ch => char.IsLetterOrDigit(ch) && ch < 128).ToArray());
+            if (slug.Length > 28) slug = slug.Substring(0, 28);
+            if (slug.Length < 2) slug += "xx";
+            var id = slug + "_template"; int n = 2;
+            while (Directory.Exists(Path.Combine(Root, id))) id = slug + "_template_" + n++;
+            var created = Create(id, ent.id + " template");
+            if (!created.Ok) return created;
+            var dir = Path.Combine(Root, id); Directory.CreateDirectory(Path.Combine(dir, "sprites"));
+            var overrides = new List<SpriteOverride>(); var used = new HashSet<string>();
+            foreach (var name in ent.sprites ?? new string[0])
+            {
+                var safe = Regex.Replace(name, "[^A-Za-z0-9_-]", "_");
+                if (!used.Add(safe)) continue;
+                var png = SpriteExport.ToPng(AssetCatalog.SpriteAt(AssetCatalog.IndexOfSprite(name)));
+                if (png == null || png.Length > MaxFileBytes) continue;
+                var rel = "sprites/" + safe + ".png";
+                File.WriteAllBytes(Path.Combine(dir, rel), png);
+                overrides.Add(new SpriteOverride { target = name, file = rel });
+            }
+            if (overrides.Count == 0) { Delete(id); return ModResult.Fail("This entity has no sprites in the catalog."); }
+            var m = ReadManifest(dir);
+            m.description = "Original sprites of " + ent.id + ". Edit the PNGs (keep names and sizes), then enable the mod.";
+            m.entities = new[] { new EntityDef { id = ent.id + "Copy", baseEntity = ent.id, spriteOverrides = overrides.ToArray() } };
+            var saved = Save(m);
+            return saved.Ok ? ModResult.Success(id, "Created " + id + " with " + overrides.Count + " sprites.") : saved;
         }
 
         // ------------------------------------------------------------ delete / export

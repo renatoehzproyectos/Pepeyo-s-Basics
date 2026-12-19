@@ -9,7 +9,7 @@ namespace Pepeyo.Modding
     {
         public static readonly Regex IdRegex = new Regex("^[a-z0-9_-]{3,40}$");
         public static readonly Regex EntityIdRegex = new Regex("^[A-Za-z][A-Za-z0-9_]{1,39}$");
-        public const int MaxEntities = 64, MaxRules = 128, MaxConditions = 8, MaxActions = 32, MaxSpritesPerEntity = 256;
+        public const int MaxEntities = 64, MaxRules = 128, MaxConditions = 8, MaxActions = 32, MaxSpritesPerEntity = 256, MaxPatches = 512;
 
         public static string Check(ModManifest m, Func<string, bool> fileExists)
         {
@@ -31,6 +31,10 @@ namespace Pepeyo.Modding
                 foreach (var s in sp)
                     if (string.IsNullOrEmpty(s.target) || string.IsNullOrEmpty(s.file) || !fileExists(s.file)) return "Entity " + e.id + ": missing sprite file " + s?.file;
             }
+            var patches = m.mapPatches ?? new MapPatch[0];
+            if (patches.Length > MaxPatches) return "Too many map changes (max " + MaxPatches + ").";
+            foreach (var mp in patches)
+                if (mp == null || string.IsNullOrEmpty(mp.path) || mp.path.Length > 400 || mp.scene != "School") return "A map change has an invalid path or scene.";
             var ruleIds = new HashSet<string>();
             foreach (var r in rules)
             {

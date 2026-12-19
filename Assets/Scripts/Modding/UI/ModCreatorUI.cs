@@ -15,27 +15,26 @@ namespace Pepeyo.Modding.UI
     public class ModCreatorUI : MonoBehaviour
     {
         public const string ObjectName = "PepeyoModCreator";
-        private enum Tab { Info, Entities, Logic }
+        private enum Tab { Info, Entities, Logic, Map }
 
         private ModUISkin skin;
         private RectTransform tabBar, body;
         private Text title, status;
         private string modId; private ModManifest m; private Tab tab = Tab.Info;
         private string selEntity, selRule;
-        private Action<string> promptCallback;
-        private GameObject modal;
 
-        public static void Open(Transform anyUnderCanvas)
+        public static void Open(Transform anyUnderCanvas, string modId = null, string tabName = null, string ruleId = null)
         {
             var skin = ModUISkin.Load(); if (skin == null) return;
             var canvas = anyUnderCanvas.GetComponentInParent<Canvas>();
             var root = canvas != null ? canvas.rootCanvas.transform : anyUnderCanvas;
             var existing = root.Find(ObjectName);
-            if (existing != null) { existing.gameObject.SetActive(true); existing.SetAsLastSibling(); existing.GetComponent<ModCreatorUI>().ShowModList(); return; }
+            if (existing != null) { existing.gameObject.SetActive(true); existing.SetAsLastSibling(); var old = existing.GetComponent<ModCreatorUI>(); old.ShowModList(); if (modId != null) old.OpenMod(modId, tabName, ruleId); return; }
             var go = new GameObject(ObjectName, typeof(RectTransform), typeof(Image));
             go.transform.SetParent(root, false);
             var ui = go.AddComponent<ModCreatorUI>(); ui.skin = skin; ui.Build();
             go.transform.SetAsLastSibling();
+            if (modId != null) ui.OpenMod(modId, tabName, ruleId);
         }
 
         // ============================================================ frame
@@ -73,6 +72,7 @@ namespace Pepeyo.Modding.UI
             var mods = ModStore.List();
             if (mods.Count == 0) Line(list, "(none yet)", null);
             foreach (var mod in mods) { var id = mod.Manifest.id; Line(list, mod.Manifest.name + "   (" + id + ")", () => OpenMod(id)); }
+            Line(list, "ASSET LIBRARY  (every sprite, sound and entity of the game)", () => AssetLibraryUI.Open(transform), true);
             Line(list, "+ NEW MOD", () => Ask("Name of the new mod:", "My Mod", name =>
             {
                 var id = Slug(name);
@@ -81,10 +81,12 @@ namespace Pepeyo.Modding.UI
             }), true);
         }
 
-        private void OpenMod(string id)
+        private void OpenMod(string id, string tabName = null, string ruleId = null)
         {
             var mod = ModStore.List().Find(x => x.Manifest.id == id); if (mod == null) return;
-            modId = id; m = mod.Manifest; tab = Tab.Info; selEntity = selRule = null; Rebuild();
+            modId = id; m = mod.Manifest; tab = Tab.Info; selEntity = null; selRule = ruleId;
+            if (tabName != null && Enum.TryParse(tabName, out Tab parsed)) tab = parsed;
+            Rebuild();
         }
 
         // ============================================================ editor
@@ -101,7 +103,7 @@ namespace Pepeyo.Modding.UI
                 StudioKit.TextButton(tabBar, skin.font, (t == tab ? "[ " : "") + t.ToString().ToUpper() + (t == tab ? " ]" : ""), 34, TextAnchor.MiddleCenter, 0, () => { tab = tt; Rebuild(); }, t == tab);
             }
             var list = NewList();
-            switch (tab) { case Tab.Info: BuildInfo(list); break; case Tab.Entities: BuildEntities(list); break; default: BuildLogic(list); break; }
+            switch (tab) { case Tab.Info: BuildInfo(list); break; case Tab.Entities: BuildEntities(list); break; case Tab.Map: BuildMap(list); break; default: BuildLogic(list); break; }
         }
 
         private void Commit(string okMessage = null)
@@ -186,6 +188,33 @@ namespace Pepeyo.Modding.UI
             }, true);
         }
 
+        // ------------------------------------------------------------ Map tab
+        private static string ShortPath(string path)
+        {
+            var parts = path.Split('/'); return parts.Length <= 2 ? path : ".../" + parts[parts.Length - 2] + "/" + parts[parts.Length - 1];
+        }
+
+        private void BuildMap(Transform l)
+        {
+            Heading(l, "Map editor");
+            Line(l, "Opens the real school with the game switched off. Tap to pick a point or an object,", null);
+            Line(l, "then copy coordinates, move, rotate, hide objects or tune a character's properties.", null);
+            Line(l, "+ OPEN THE MAP EDITOR", () => MapEditorSession.Begin(m.id), true);
+            var patches = (m.mapPatches ?? new MapPatch[0]).ToList();
+            Heading(l, "Map changes in this mod (" + patches.Count + ")");
+            if (patches.Count == 0) Line(l, "(none yet)", null);
+            foreach (var p in patches)
+            {
+                var pp = p;
+                var what = (p.move ? "moved " : "") + (p.rotate ? "rotated " : "") + (p.active == 0 ? "hidden " : p.active == 1 ? "shown " : "") + (p.blockAI ? "blocks-AI" : "");
+                Line(l, ShortPath(p.path) + "  -  " + what.Trim() + "   [remove]", () => { m.mapPatches = patches.Where(x => x != pp).ToArray(); Commit(); });
+            }
+            var edits = m.propertyOverrides ?? new PropertyOverride[0];
+            Heading(l, "Character property changes (" + edits.Length + ")");
+            if (edits.Length == 0) Line(l, "(none yet)", null);
+            foreach (var e in edits) { var ee = e; Line(l, e.entity + "." + e.key + " = " + e.value + "   [remove]", () => { m.propertyOverrides = edits.Where(x => x != ee).ToArray(); Commit(); }); }
+        }
+
         // ------------------------------------------------------------ Logic tab
         private string[] EntityChoices(bool includeEvent) =>
             (includeEvent ? new[] { "$event" } : new string[0]).Concat(LogicSchema.BaseEntities).Concat((m.entities ?? new EntityDef[0]).Select(e => e.id)).ToArray();
@@ -259,7 +288,7 @@ namespace Pepeyo.Modding.UI
             else if (c.type == LogicSchema.CondProperty)
             {
                 c.entity = string.IsNullOrEmpty(c.entity) ? "Baldi" : c.entity; c.op = string.IsNullOrEmpty(c.op) ? ">=" : c.op;
-                var keys = LogicSchema.KeysFor(c.entity); c.key = keys.Length > 0 ? keys[0] : ""; c.value = "1";
+                var keys = LogicSchema.KeysFor(ResolveBase(c.entity)); c.key = keys.Length > 0 ? keys[0] : ""; c.value = "1";
                 Commit("Tap the condition again to cycle; tap its text lines to edit entity, property, operator and value.");
                 Ask("Compare: entity.property operator value  (e.g. Baldi BaldiScript.speed >= 20)", c.entity + " " + c.key + " " + c.op + " " + c.value, v =>
                 {
@@ -285,7 +314,7 @@ namespace Pepeyo.Modding.UI
                     Line(l, "Entity:  " + a.entity + "   (only mod-made entities)", () => { a.entity = StudioKit.Next((m.entities ?? new EntityDef[0]).Select(e => e.id).ToArray(), a.entity); Commit(); }, false, 3); break;
                 case LogicSchema.ActSetProperty:
                     Line(l, "Entity:  " + a.entity, () => { a.entity = StudioKit.Next(EntityChoices(true), a.entity ?? ""); Commit(); }, false, 3);
-                    var keys = LogicSchema.KeysFor(string.IsNullOrEmpty(a.entity) || a.entity == "$event" ? "Baldi" : a.entity);
+                    var keys = LogicSchema.KeysFor(string.IsNullOrEmpty(a.entity) || a.entity == "$event" ? "Baldi" : ResolveBase(a.entity));
                     Line(l, "Property:  " + (string.IsNullOrEmpty(a.key) ? "(none)" : a.key), () => { a.key = StudioKit.Next(keys, a.key ?? ""); Commit(); }, false, 3);
                     Line(l, "Value:  " + a.value, () => Ask("New value:", a.value ?? "1", v => { a.value = v.Trim(); Commit(); }), false, 3); break;
                 case LogicSchema.ActLog:
@@ -304,6 +333,12 @@ namespace Pepeyo.Modding.UI
                 Commit();
             }, false, 3);
             if (!string.IsNullOrEmpty(a.atEntity)) Line(l, "Position of:  " + a.atEntity, () => { a.atEntity = StudioKit.Next(EntityChoices(true), a.atEntity); Commit(); }, false, 4);
+            Line(l, "+ PICK ON THE MAP  (opens the school)", () =>
+            {
+                var rule = (m.logic ?? new LogicRule[0]).FirstOrDefault(r => r.actions != null && Array.IndexOf(r.actions, a) >= 0);
+                if (rule == null) return;
+                MapEditorSession.Begin(m.id, rule.id, Array.IndexOf(rule.actions, a));
+            }, true, 4);
             if (a.hasPosition) Line(l, "Coordinates:  " + F(a.x) + ", " + F(a.y) + ", " + F(a.z) + "   (the Map Editor will pick these)", () =>
                 Ask("Coordinates x, y, z:", F(a.x) + ", " + F(a.y) + ", " + F(a.z), v =>
                 {
@@ -317,32 +352,12 @@ namespace Pepeyo.Modding.UI
         private static string F(float f) => f.ToString("0.##", CultureInfo.InvariantCulture);
 
         // ============================================================ text entry
-        private void Ask(string title, string def, Action<string> done)
-        {
-            promptCallback = done;
-            if (WebFileSystem.HasNativePrompt) { WebFileSystem.Prompt(gameObject.name, nameof(OnPrompt), title, def); return; }
-            ShowModal(title, def);
-        }
+        private void Ask(string title, string def, Action<string> done) => TextPrompt.Ask(skin, transform, title, def, done);
 
-        public void OnPrompt(string value) { var cb = promptCallback; promptCallback = null; cb?.Invoke(value ?? ""); }
-
-        private void ShowModal(string question, string def)
+        private string ResolveBase(string id)
         {
-            if (modal != null) Destroy(modal);
-            modal = new GameObject("Modal", typeof(RectTransform), typeof(Image));
-            modal.transform.SetParent(transform, false);
-            Anchor((RectTransform)modal.transform, 0.15f, 0.35f, 0.85f, 0.7f);
-            modal.GetComponent<Image>().color = Color.white;
-            var q = Place(StudioKit.MakeText(modal.transform, skin.font, question, 28, TextAnchor.MiddleCenter), 0.05f, 0.6f, 0.95f, 0.95f);
-            var inputGo = new GameObject("Input", typeof(RectTransform), typeof(Image), typeof(InputField));
-            inputGo.transform.SetParent(modal.transform, false); Anchor((RectTransform)inputGo.transform, 0.05f, 0.35f, 0.95f, 0.58f);
-            inputGo.GetComponent<Image>().color = new Color(0, 0, 0, 0.08f);
-            var txt = Place(StudioKit.MakeText(inputGo.transform, skin.font, "", 28, TextAnchor.MiddleLeft), 0.02f, 0f, 0.98f, 1f);
-            var input = inputGo.GetComponent<InputField>(); input.textComponent = txt; input.text = def ?? "";
-            StudioKit.TextButton(modal.transform, skin.font, "OK", 32, TextAnchor.MiddleCenter, 0, () =>
-            { var v = input.text; Destroy(modal); OnPrompt(v); }).GetComponent<RectTransform>().SetAnchors(0.1f, 0.05f, 0.45f, 0.3f);
-            StudioKit.TextButton(modal.transform, skin.font, "CANCEL", 32, TextAnchor.MiddleCenter, 0, () => { promptCallback = null; Destroy(modal); })
-                .GetComponent<RectTransform>().SetAnchors(0.55f, 0.05f, 0.9f, 0.3f);
+            var d = (m.entities ?? new EntityDef[0]).FirstOrDefault(e => e.id == id);
+            return d != null ? d.baseEntity : id;
         }
 
         // ============================================================ layout helpers
@@ -397,9 +412,4 @@ namespace Pepeyo.Modding.UI
         }
     }
 
-    internal static class RectExt
-    {
-        public static void SetAnchors(this RectTransform r, float x0, float y0, float x1, float y1)
-        { r.anchorMin = new Vector2(x0, y0); r.anchorMax = new Vector2(x1, y1); r.offsetMin = r.offsetMax = Vector2.zero; }
-    }
 }

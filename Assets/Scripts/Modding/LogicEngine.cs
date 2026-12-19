@@ -51,7 +51,7 @@ namespace Pepeyo.Modding
         public void OnEvent(GameEvent e)
         {
             if (e.Name == GameEvents.NotebookCollected && e.Args != null && e.Args.TryGetValue("count", out var c)) notebooks = Convert.ToInt32(c);
-            if (rules.Count == 0) return;
+            if (rules.Count == 0 || MapEditorSession.Active) return;
             foreach (var r in rules)
             {
                 if (r.Done || r.Def.on != e.Name) continue;
