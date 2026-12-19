@@ -333,7 +333,6 @@ namespace Pepeyo.Modding.UI
             modal.transform.SetParent(transform, false);
             Anchor((RectTransform)modal.transform, 0.15f, 0.35f, 0.85f, 0.7f);
             modal.GetComponent<Image>().color = Color.white;
-            border.transform.SetParent(modal.transform, false);
             var q = Place(StudioKit.MakeText(modal.transform, skin.font, question, 28, TextAnchor.MiddleCenter), 0.05f, 0.6f, 0.95f, 0.95f);
             var inputGo = new GameObject("Input", typeof(RectTransform), typeof(Image), typeof(InputField));
             inputGo.transform.SetParent(modal.transform, false); Anchor((RectTransform)inputGo.transform, 0.05f, 0.35f, 0.95f, 0.58f);
