@@ -1,4 +1,5 @@
 ﻿using UnityEngine;
+using Pepeyo.Modding;
 
 public class DoorScript : MonoBehaviour
 {
@@ -52,6 +53,7 @@ public class DoorScript : MonoBehaviour
 	}
 	public void OpenDoor()
 	{
+		bool wasClosed = !bDoorOpen;
 		if (silentOpens <= 0 && !bDoorOpen) //Play the door sound if the door isn't silent
 		{
 			myAudio.PlayOneShot(doorOpen, 1f);
@@ -62,6 +64,11 @@ public class DoorScript : MonoBehaviour
 		inside.material = open; //Change one side of the door to the open material
 		outside.material = openOutside; //Change the other side of the door to the open material
         openTime = 3f; //Set the open time to 3 seconds
+		if (wasClosed)
+		{
+			var eid = GetComponent<EntityId>();
+			EventBus.Publish(new GameEvent(GameEvents.DoorOpened, eid != null ? eid.Id : null, "Door", transform.position));
+		}
 	}
 	private void OnTriggerStay(Collider other)
 	{
@@ -90,6 +97,7 @@ public class DoorScript : MonoBehaviour
 	{
 		silentOpens = 4;
 	}
+	[Expose("Opening distance", Min = 0f, Max = 100f, Group = "Door")]
 	public float openingDistance;
 	public Transform player;
 	public BaldiScript baldi;

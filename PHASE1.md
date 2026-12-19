@@ -76,3 +76,9 @@ agentes NavMesh, HUD, controles táctiles, música, oclusión), muestra a todos 
 - Limitación conocida: el NavMesh horneado no se regenera; un objeto movido deja su hueco antiguo "caminable". BLOCK AI PATHS cubre el sitio nuevo.
 - Volver (BACK) guarda si hay cambios y reabre el Studio donde estabas.
 - Nuevos: `MapPatch` en el manifiesto, `MapEditor/` (Session, Patcher+MapPath, Controller, UI), `Resources/MapEditorLine.mat`, `PepeyoMods_Copy` (portapapeles) en el jslib. `MobileControls` se aparta mientras el editor está activo.
+
+---
+# Fase 6 – Mod Manager final (formato 2)
+Ver `MODDING.md`: sonidos (.wav), importar PNG/WAV, propiedades del jugador y de todos los personajes/objetos, nuevos eventos/condiciones/acciones,
+Mod Creator con categorías y subcategorías, Mod Manager con orden de carga/Check/duplicar, Asset Library con "use in a mod" y Prefabs.
+Nuevos: `WavTools`, `ModCheck`, `ModSpeedScale`, `ModOverlay`. Eventos publicados por el juego: `item.collected` (GameControllerScript.CollectItem), `door.opened` (DoorScript.OpenDoor).

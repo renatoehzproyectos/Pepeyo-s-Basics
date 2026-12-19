@@ -47,12 +47,27 @@ namespace Pepeyo.Modding.UI
             return go;
         }
 
+        /// <summary>A text button that acts on pointer DOWN (browsers only open file pickers inside the user gesture).</summary>
+        public static GameObject PickerButton(Transform parent, Font font, string text, int size, TextAnchor anchor, float indent, Action onPointerDown, bool bold = false)
+        {
+            var go = TextButton(parent, font, text, size, anchor, indent, null, bold);
+            go.AddComponent<PointerDownRelay>().OnDown = onPointerDown;
+            return go;
+        }
+
         public static string Next(string[] options, string current)
         {
             if (options == null || options.Length == 0) return current;
             int i = Array.IndexOf(options, current);
             return options[(i + 1) % options.Length];
         }
+    }
+
+    /// <summary>Only IPointerDownHandler (not EventTrigger), so scroll lists keep receiving drags.</summary>
+    public class PointerDownRelay : MonoBehaviour, IPointerDownHandler
+    {
+        public Action OnDown;
+        public void OnPointerDown(PointerEventData e) { if (OnDown != null) OnDown(); }
     }
 
     public class UnderlineOnHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler, ISelectHandler, IDeselectHandler

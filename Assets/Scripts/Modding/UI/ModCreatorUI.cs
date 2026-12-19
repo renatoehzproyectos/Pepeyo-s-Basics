@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
@@ -8,43 +9,64 @@ using UnityEngine.UI;
 namespace Pepeyo.Modding.UI
 {
     /// <summary>
-    /// Mod Creator (Studio, phase 3): mod list + editor with Info / Entities / Logic tabs.
-    /// The Logic tab is a block editor (WHEN event / IF conditions / THEN actions). Every change is validated
-    /// and written to mod.json immediately. Map Editor (phase 5) will fill in coordinates; until then they are typed.
+    /// Mod Creator (final): a category bar (INFO / ASSETS / CHARACTERS / WORLD / LOGIC / FINISH) with a sub-tab bar under it.
+    /// Everything is chosen from searchable lists (no blind cycling), every change is validated and written to mod.json at once,
+    /// and PNG / WAV files can be imported from the device or copied from the game's own assets.
     /// </summary>
     public class ModCreatorUI : MonoBehaviour
     {
         public const string ObjectName = "PepeyoModCreator";
-        private enum Tab { Info, Entities, Logic, Map }
+
+        private static readonly string[] CatNames = { "INFO", "ASSETS", "CHARACTERS", "WORLD", "LOGIC", "FINISH" };
+        private static readonly string[][] SubNames =
+        {
+            new[] { "Details", "Dependencies" }, new[] { "Sprites", "Sounds", "Library" }, new[] { "Copies", "Tuning" },
+            new[] { "Map", "Objects" }, new[] { "Rules", "Guide" }, new[] { "Check", "Share" },
+        };
+
+        private class Picker { public string Heading; public List<string> Options; public Func<string, string> Label; public Action<string> OnPick; public string Filter = ""; public int Page; }
+        private const int PickerPage = 30;
 
         private ModUISkin skin;
-        private RectTransform tabBar, body;
+        private RectTransform catBar, subBar, body;
         private Text title, status;
-        private string modId; private ModManifest m; private Tab tab = Tab.Info;
-        private string selEntity, selRule;
+        private string modId; private ModManifest m;
+        private int cat, sub;
+        private string selEntity, selRule, selAsset; private int selCond = -1, selAct = -1;
+        private bool deleteArmed;
+        private Picker picker;
+        private AudioSource preview; private AudioClip previewClip;
+        private readonly List<Texture2D> thumbs = new List<Texture2D>();
+        private bool importSprite; private string importEntity, importTarget;
 
+        // ============================================================ open / frame
         public static void Open(Transform anyUnderCanvas, string modId = null, string tabName = null, string ruleId = null)
         {
             var skin = ModUISkin.Load(); if (skin == null) return;
             var canvas = anyUnderCanvas.GetComponentInParent<Canvas>();
             var root = canvas != null ? canvas.rootCanvas.transform : anyUnderCanvas;
             var existing = root.Find(ObjectName);
-            if (existing != null) { existing.gameObject.SetActive(true); existing.SetAsLastSibling(); var old = existing.GetComponent<ModCreatorUI>(); old.ShowModList(); if (modId != null) old.OpenMod(modId, tabName, ruleId); return; }
-            var go = new GameObject(ObjectName, typeof(RectTransform), typeof(Image));
+            if (existing != null)
+            {
+                existing.gameObject.SetActive(true); existing.SetAsLastSibling();
+                var old = existing.GetComponent<ModCreatorUI>(); old.ShowModList(); if (modId != null) old.OpenMod(modId, tabName, ruleId); return;
+            }
+            var go = new GameObject(ObjectName, typeof(RectTransform), typeof(Image), typeof(AudioSource));
             go.transform.SetParent(root, false);
-            var ui = go.AddComponent<ModCreatorUI>(); ui.skin = skin; ui.Build();
+            var ui = go.AddComponent<ModCreatorUI>(); ui.skin = skin; ui.preview = go.GetComponent<AudioSource>(); ui.preview.playOnAwake = false;
+            ui.Build();
             go.transform.SetAsLastSibling();
             if (modId != null) ui.OpenMod(modId, tabName, ruleId);
         }
 
-        // ============================================================ frame
         private void Build()
         {
-            var rt = (RectTransform)transform; rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
+            Anchor((RectTransform)transform, 0, 0, 1, 1);
             GetComponent<Image>().color = Color.white;
             title = Place(StudioKit.MakeText(transform, skin.font, "Mod creator", 54, TextAnchor.MiddleCenter), 0.05f, 0.92f, 0.95f, 1f);
-            tabBar = NewRect("Tabs", 0.03f, 0.84f, 0.97f, 0.92f);
-            body = NewRect("Body", 0.03f, 0.13f, 0.97f, 0.84f);
+            catBar = NewRect("Categories", 0.03f, 0.855f, 0.97f, 0.92f);
+            subBar = NewRect("SubTabs", 0.03f, 0.795f, 0.97f, 0.855f);
+            body = NewRect("Body", 0.03f, 0.13f, 0.97f, 0.79f);
             status = Place(StudioKit.MakeText(transform, skin.font, "", 26, TextAnchor.MiddleLeft), 0.24f, 0.01f, 0.97f, 0.12f);
             var back = new GameObject("Back", typeof(RectTransform), typeof(Image), typeof(Button));
             back.transform.SetParent(transform, false);
@@ -57,64 +79,154 @@ namespace Pepeyo.Modding.UI
 
         private void OnBack()
         {
-            if (modId != null) { modId = null; m = null; ShowModList(); }
-            else { gameObject.SetActive(false); var ui = transform.parent.Find(ModManagerUI.ObjectName); if (ui != null) ui.GetComponent<ModManagerUI>().Refresh(); }
+            if (picker != null) { picker = null; Redraw(); return; }
+            if (modId != null) { modId = null; m = null; ShowModList(); return; }
+            gameObject.SetActive(false);
+            var ui = transform.parent.Find(ModManagerUI.ObjectName);
+            if (ui != null) ui.GetComponent<ModManagerUI>().Refresh();
         }
 
         private void Say(string s) { status.text = s; }
+        private void OnDisable() { ClearThumbs(); }
 
         // ============================================================ mod list
         public void ShowModList()
         {
-            modId = null; m = null; title.text = "Mod creator"; Clear(tabBar);
+            modId = null; m = null; picker = null; title.text = "Mod creator"; Clear(catBar); Clear(subBar);
             var list = NewList();
             Heading(list, "Your mods");
             var mods = ModStore.List();
             if (mods.Count == 0) Line(list, "(none yet)", null);
-            foreach (var mod in mods) { var id = mod.Manifest.id; Line(list, mod.Manifest.name + "   (" + id + ")", () => OpenMod(id)); }
-            Line(list, "ASSET LIBRARY  (every sprite, sound and entity of the game)", () => AssetLibraryUI.Open(transform), true);
-            Line(list, "+ NEW MOD", () => Ask("Name of the new mod:", "My Mod", name =>
+            foreach (var mod in mods)
             {
-                var id = Slug(name);
-                var r = ModStore.Create(id, name.Trim());
-                Say(r.Message); if (r.Ok) OpenMod(id);
+                var id = mod.Manifest.id;
+                Line(list, (mod.Enabled ? "[ON]  " : "[OFF] ") + mod.Manifest.name + "   (" + id + ")", () => OpenMod(id));
+            }
+            Heading(list, "Start something new");
+            Line(list, "+ NEW EMPTY MOD", () => Ask("Name of the new mod:", "My Mod", name =>
+            {
+                var id = Slug(name); var r = ModStore.Create(id, name.Trim()); Say(r.Message); if (r.Ok) OpenMod(id);
             }), true);
+            Line(list, "+ NEW MOD FROM A GAME CHARACTER  (copies its sprites and sounds)", () =>
+                Pick("Which character?", LogicSchema.BaseEntities, s => s, id =>
+                {
+                    var ent = AssetCatalog.Entity(id); var r = ModStore.CreateEntityTemplate(ent); Say(r.Message);
+                    if (r.Ok) OpenMod(r.ModId); else ShowModList();
+                }), true);
+            Line(list, "ASSET LIBRARY  (every sprite, sound, character and object of the game)", () => AssetLibraryUI.Open(transform), true);
         }
 
         private void OpenMod(string id, string tabName = null, string ruleId = null)
         {
             var mod = ModStore.List().Find(x => x.Manifest.id == id); if (mod == null) return;
-            modId = id; m = mod.Manifest; tab = Tab.Info; selEntity = null; selRule = ruleId;
-            if (tabName != null && Enum.TryParse(tabName, out Tab parsed)) tab = parsed;
+            modId = id; m = mod.Manifest; picker = null; selEntity = null; selRule = ruleId; selAsset = null; selCond = selAct = -1; deleteArmed = false;
+            cat = 0; sub = 0;
+            switch (tabName)
+            {
+                case "Entities": cat = 2; break;
+                case "Map": cat = 3; break;
+                case "Logic": cat = 4; break;
+            }
             Rebuild();
         }
 
-        // ============================================================ editor
+        // ============================================================ editor frame
         private void Rebuild()
         {
             if (m == null) { ShowModList(); return; }
             title.text = m.name;
-            Clear(tabBar);
-            var row = tabBar.gameObject.GetComponent<HorizontalLayoutGroup>() ?? tabBar.gameObject.AddComponent<HorizontalLayoutGroup>();
-            row.childControlWidth = row.childControlHeight = true; row.childForceExpandWidth = true; row.spacing = 12;
-            foreach (Tab t in Enum.GetValues(typeof(Tab)))
+            DrawBar(catBar, CatNames, cat, 30, i => { cat = i; sub = 0; picker = null; selAsset = null; Rebuild(); });
+            DrawBar(subBar, SubNames[cat], sub, 26, i => { sub = i; picker = null; selAsset = null; Rebuild(); });
+            var l = NewList();
+            if (picker != null) { DrawPicker(l); return; }
+            switch (CatNames[cat] + "/" + SubNames[cat][sub])
             {
-                var tt = t;
-                StudioKit.TextButton(tabBar, skin.font, (t == tab ? "[ " : "") + t.ToString().ToUpper() + (t == tab ? " ]" : ""), 34, TextAnchor.MiddleCenter, 0, () => { tab = tt; Rebuild(); }, t == tab);
+                case "INFO/Details": BuildInfo(l); break;
+                case "INFO/Dependencies": BuildDependencies(l); break;
+                case "ASSETS/Sprites": BuildSprites(l, null); break;
+                case "ASSETS/Sounds": BuildSounds(l, null); break;
+                case "ASSETS/Library": BuildLibrary(l); break;
+                case "CHARACTERS/Copies": BuildCopies(l); break;
+                case "CHARACTERS/Tuning": BuildTuning(l, true); break;
+                case "WORLD/Map": BuildMap(l); break;
+                case "WORLD/Objects": BuildTuning(l, false); break;
+                case "LOGIC/Rules": BuildLogic(l); break;
+                case "LOGIC/Guide": BuildGuide(l); break;
+                case "FINISH/Check": BuildCheck(l); break;
+                default: BuildShare(l); break;
             }
-            var list = NewList();
-            switch (tab) { case Tab.Info: BuildInfo(list); break; case Tab.Entities: BuildEntities(list); break; case Tab.Map: BuildMap(list); break; default: BuildLogic(list); break; }
+        }
+
+        private void DrawBar(RectTransform bar, string[] names, int current, int size, Action<int> pick)
+        {
+            Clear(bar);
+            var row = bar.gameObject.GetComponent<HorizontalLayoutGroup>();
+            if (row == null) row = bar.gameObject.AddComponent<HorizontalLayoutGroup>();
+            row.childControlWidth = row.childControlHeight = true; row.childForceExpandWidth = true; row.spacing = 8;
+            for (int i = 0; i < names.Length; i++)
+            {
+                int ii = i;
+                StudioKit.TextButton(bar, skin.font, (i == current ? "[ " : "") + names[i].ToUpper() + (i == current ? " ]" : ""), size, TextAnchor.MiddleCenter, 0, () => pick(ii), i == current);
+            }
         }
 
         private void Commit(string okMessage = null)
         {
             var r = ModStore.Save(m);
-            if (!r.Ok) { Say("Not saved: " + r.Message); var mod = ModStore.List().Find(x => x.Manifest.id == modId); if (mod != null) m = mod.Manifest; }
+            if (!r.Ok)
+            {
+                Say("Not saved: " + r.Message);
+                var mod = ModStore.List().Find(x => x.Manifest.id == modId); if (mod != null) m = mod.Manifest;
+            }
             else if (okMessage != null) Say(okMessage);
             Rebuild();
         }
 
-        // ------------------------------------------------------------ Info tab
+        // ============================================================ searchable picker
+        private void Pick(string heading, IEnumerable<string> options, Func<string, string> label, Action<string> onPick)
+        {
+            picker = new Picker { Heading = heading, Options = options.ToList(), Label = label ?? (s => s), OnPick = onPick };
+            Redraw();
+        }
+
+        /// <summary>Rebuilds the current screen; works from the mod list too (picker without an open mod).</summary>
+        private void Redraw()
+        {
+            if (m != null) Rebuild();
+            else if (picker != null) { Clear(catBar); Clear(subBar); DrawPicker(NewList()); }
+            else ShowModList();
+        }
+
+        private void DrawPicker(Transform l)
+        {
+            var p = picker;
+            Heading(l, p.Heading);
+            Line(l, "SEARCH:  " + (string.IsNullOrEmpty(p.Filter) ? "(all)  tap to search" : p.Filter), () => Ask("Search (empty = all):", p.Filter, v => { p.Filter = v.Trim(); p.Page = 0; Redraw(); }), true);
+            Line(l, "CANCEL", () => { picker = null; Redraw(); }, true);
+            var shown = p.Options.Where(o => string.IsNullOrEmpty(p.Filter) || p.Label(o).IndexOf(p.Filter, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            int pages = Mathf.Max(1, (shown.Count + PickerPage - 1) / PickerPage); p.Page = Mathf.Clamp(p.Page, 0, pages - 1);
+            if (shown.Count == 0) Line(l, "(nothing matches)", null);
+            if (pages > 1) Pager(l, shown.Count, pages, p);
+            foreach (var o in shown.Skip(p.Page * PickerPage).Take(PickerPage))
+            {
+                var opt = o;
+                Line(l, p.Label(o), () => { var cb = p.OnPick; picker = null; Redraw(); cb(opt); });
+            }
+            if (pages > 1) Pager(l, shown.Count, pages, p);
+        }
+
+        private void Pager(Transform l, int count, int pages, Picker p)
+        {
+            var row = new GameObject("Pager", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            row.transform.SetParent(l, false);
+            var h = row.GetComponent<HorizontalLayoutGroup>(); h.childControlWidth = h.childControlHeight = true; h.childForceExpandWidth = true;
+            row.GetComponent<LayoutElement>().preferredHeight = 50; row.GetComponent<LayoutElement>().minHeight = 50;
+            StudioKit.TextButton(row.transform, skin.font, "< PREVIOUS", 26, TextAnchor.MiddleCenter, 0, () => { p.Page = (p.Page + pages - 1) % pages; Redraw(); });
+            StudioKit.MakeText(row.transform, skin.font, count + " found - page " + (p.Page + 1) + "/" + pages, 26, TextAnchor.MiddleCenter);
+            StudioKit.TextButton(row.transform, skin.font, "NEXT >", 26, TextAnchor.MiddleCenter, 0, () => { p.Page = (p.Page + 1) % pages; Redraw(); });
+        }
+
+        // ============================================================ INFO
         private void BuildInfo(Transform l)
         {
             Heading(l, "Mod information");
@@ -123,72 +235,315 @@ namespace Pepeyo.Modding.UI
             Line(l, "Version:  " + m.version, () => Ask("Version:", m.version, v => { m.version = v.Trim(); Commit(); }));
             Line(l, "Author:  " + (string.IsNullOrEmpty(m.author) ? "(empty)" : m.author), () => Ask("Author:", m.author, v => { m.author = v.Trim(); Commit(); }));
             Line(l, "Description:  " + (string.IsNullOrEmpty(m.description) ? "(empty)" : m.description), () => Ask("Description:", m.description, v => { m.description = v.Trim(); Commit(); }));
-            Heading(l, "Dependencies");
-            var deps = m.dependencies ?? new string[0];
-            foreach (var d in deps) { var dd = d; Line(l, "- " + d + "   [remove]", () => { m.dependencies = deps.Where(x => x != dd).ToArray(); Commit(); }); }
-            var others = ModStore.List().Select(x => x.Manifest.id).Where(x => x != m.id && !deps.Contains(x)).ToArray();
-            if (others.Length > 0) Line(l, "+ ADD DEPENDENCY  (" + others[0] + ")", () => { m.dependencies = deps.Concat(new[] { others[0] }).ToArray(); Commit(); }, true);
+            Heading(l, "What is inside");
+            Line(l, ModCheck.Summary(m), null);
+            Line(l, "Format version " + m.formatVersion + "   -   size on device " + Size(ModStore.DiskBytes(m.id)), null);
         }
 
-        // ------------------------------------------------------------ Entities tab
-        private string[] TemplateIds() => LogicSchema.BaseEntities.ToArray();
-
-        private void BuildEntities(Transform l)
+        private void BuildDependencies(Transform l)
         {
-            Heading(l, "Entities in this mod (copies of existing ones)");
+            Heading(l, "This mod needs these mods installed and enabled");
+            var deps = (m.dependencies ?? new string[0]).ToList();
+            if (deps.Count == 0) Line(l, "(none)", null);
+            foreach (var d in deps) { var dd = d; Line(l, "- " + d + "   [remove]", () => { m.dependencies = deps.Where(x => x != dd).ToArray(); Commit(); }); }
+            var others = ModStore.List().Select(x => x.Manifest.id).Where(x => x != m.id && !deps.Contains(x)).ToList();
+            if (others.Count > 0) Line(l, "+ ADD A DEPENDENCY", () => Pick("Mods you can depend on", others, s => s, id => { deps.Add(id); m.dependencies = deps.ToArray(); Commit(); }), true);
+            else Line(l, "(no other mods installed)", null);
+        }
+
+        // ============================================================ ASSETS: sprites
+        private void BuildSprites(Transform l, string entityId)
+        {
+            var def = entityId == null ? null : (m.entities ?? new EntityDef[0]).FirstOrDefault(e => e.id == entityId);
+            var list = (def != null ? def.spriteOverrides : m.spriteOverrides) ?? new SpriteOverride[0];
+            int indent = entityId == null ? 0 : 2;
+            if (entityId == null) { Heading(l, "Sprites this mod replaces (" + list.Length + ")"); Line(l, "Each one swaps a game sprite everywhere it appears. Animations keep working.", null); }
+            int shownThumbs = 0;
+            foreach (var so in list)
+            {
+                var s = so; bool sel = selAsset == "s:" + entityId + ":" + so.target;
+                var bytes = ModStore.ReadFile(m.id, so.file); var size = bytes != null ? ModStore.PngSize(bytes) : null;
+                string text = (sel ? "> " : "   ") + so.target + (size != null ? "   " + size.Value.x + "x" + size.Value.y : "   (file missing)");
+                Texture2D tex = null;
+                if (bytes != null && shownThumbs < 40) { tex = new Texture2D(2, 2, TextureFormat.RGBA32, false); if (tex.LoadImage(bytes)) { tex.filterMode = FilterMode.Point; thumbs.Add(tex); shownThumbs++; } else { Destroy(tex); tex = null; } }
+                ThumbLine(l, tex, text, () => { selAsset = sel ? null : "s:" + entityId + ":" + s.target; Rebuild(); }, sel);
+                if (!sel) continue;
+                Line(l, "File:  " + so.file, null, false, 1 + indent / 2);
+                PickerLine(l, "+ REPLACE THE FILE  (choose a PNG from your device)", () => BeginImport(true, entityId, s.target), 1 + indent / 2);
+                if (bytes != null) Line(l, "+ EXPORT THE PNG  (edit it, then replace the file)", () => { WebFileSystem.Download(Path.GetFileName(s.file), bytes); Say("Exported " + Path.GetFileName(s.file)); }, true, 1 + indent / 2);
+                Line(l, "+ REMOVE THIS REPLACEMENT", () =>
+                {
+                    var rest = list.Where(x => x != s).ToArray();
+                    if (def != null) def.spriteOverrides = rest; else m.spriteOverrides = rest;
+                    selAsset = null; Commit("Removed (the file stays until you clean unused files).");
+                }, true, 1 + indent / 2);
+            }
+            if (list.Length == 0) Line(l, "(none yet)", null, false, indent / 2);
+            PickerLine(l, "+ IMPORT A PNG FROM YOUR DEVICE", () => BeginImport(true, entityId, null), indent / 2);
+            Line(l, "+ START FROM A GAME SPRITE  (copies the original so you can edit it)", () => StartFromGameSprite(entityId), true, indent / 2);
+            if (entityId == null) Line(l, "+ OPEN THE ASSET LIBRARY", () => AssetLibraryUI.Open(transform), true);
+        }
+
+        private void StartFromGameSprite(string entityId)
+        {
+            if (!AssetCatalog.Loaded) { Say("No catalog yet: run the export-catalog workflow first."); return; }
+            if (!AssetCatalog.HasPreviews) { Say("The catalog has no previews, so sprites cannot be copied."); return; }
+            IEnumerable<string> names = AssetCatalog.Data.sprites.Select(x => x.name);
+            string heading = "Choose the game sprite to start from";
+            var def = entityId == null ? null : (m.entities ?? new EntityDef[0]).FirstOrDefault(e => e.id == entityId);
+            var baseEnt = def != null ? AssetCatalog.Entity(def.baseEntity) : null;
+            if (baseEnt != null && baseEnt.sprites != null && baseEnt.sprites.Length > 0) { names = baseEnt.sprites; heading = "Sprites of " + baseEnt.id; }
+            Pick(heading, names.Distinct(), n => { int i = AssetCatalog.IndexOfSprite(n); return i >= 0 ? n + "   " + AssetCatalog.Data.sprites[i].w + "x" + AssetCatalog.Data.sprites[i].h : n; }, n =>
+            {
+                var png = SpriteExport.ToPng(AssetCatalog.SpriteAt(AssetCatalog.IndexOfSprite(n)));
+                var r = ModStore.AddAsset(m, true, n, png, entityId);
+                selAsset = null; Commit(r.Ok ? "Copied " + n + ". Export it, edit it, then replace the file." : r.Message);
+            });
+        }
+
+        // ============================================================ ASSETS: sounds
+        private void BuildSounds(Transform l, string entityId)
+        {
+            var def = entityId == null ? null : (m.entities ?? new EntityDef[0]).FirstOrDefault(e => e.id == entityId);
+            var list = (def != null ? def.soundOverrides : m.soundOverrides) ?? new SoundOverride[0];
+            int indent = entityId == null ? 0 : 2;
+            if (entityId == null) { Heading(l, "Sounds this mod replaces (" + list.Length + ")"); Line(l, "Only .wav files. Convert mp3/ogg to .wav first (max 90 s, mono or stereo).", null); }
+            foreach (var so in list)
+            {
+                var s = so; bool sel = selAsset == "a:" + entityId + ":" + so.target;
+                var bytes = ModStore.ReadFile(m.id, so.file);
+                Line(l, (sel ? "> " : "   ") + so.target + (bytes != null ? "   " + Size(bytes.Length) : "   (file missing)"), () => { selAsset = sel ? null : "a:" + entityId + ":" + s.target; Rebuild(); }, sel, indent / 2);
+                if (!sel) continue;
+                Line(l, "File:  " + so.file, null, false, 1 + indent / 2);
+                if (bytes != null) Line(l, "+ TEST", () => PlayPreview(bytes), true, 1 + indent / 2);
+                if (bytes != null) Line(l, "+ EXPORT THE WAV", () => { WebFileSystem.Download(Path.GetFileName(s.file), bytes); Say("Exported " + Path.GetFileName(s.file)); }, true, 1 + indent / 2);
+                PickerLine(l, "+ REPLACE THE FILE  (choose a WAV from your device)", () => BeginImport(false, entityId, s.target), 1 + indent / 2);
+                Line(l, "+ REMOVE THIS REPLACEMENT", () =>
+                {
+                    var rest = list.Where(x => x != s).ToArray();
+                    if (def != null) def.soundOverrides = rest; else m.soundOverrides = rest;
+                    selAsset = null; Commit("Removed.");
+                }, true, 1 + indent / 2);
+            }
+            if (list.Length == 0) Line(l, "(none yet)", null, false, indent / 2);
+            PickerLine(l, "+ IMPORT A WAV FROM YOUR DEVICE", () => BeginImport(false, entityId, null), indent / 2);
+            Line(l, "+ START FROM A GAME SOUND  (copies the original)", () => StartFromGameSound(entityId), true, indent / 2);
+        }
+
+        private void StartFromGameSound(string entityId)
+        {
+            if (!AssetCatalog.Loaded) { Say("No catalog yet: run the export-catalog workflow first."); return; }
+            if (!AssetCatalog.HasPreviews) { Say("The catalog has no previews, so sounds cannot be copied."); return; }
+            IEnumerable<string> names = AssetCatalog.Data.sounds.Select(x => x.name);
+            string heading = "Choose the game sound to start from";
+            var def = entityId == null ? null : (m.entities ?? new EntityDef[0]).FirstOrDefault(e => e.id == entityId);
+            var baseEnt = def != null ? AssetCatalog.Entity(def.baseEntity) : null;
+            if (baseEnt != null && baseEnt.sounds != null && baseEnt.sounds.Length > 0) { names = baseEnt.sounds; heading = "Sounds of " + baseEnt.id; }
+            Pick(heading, names.Distinct(), n => { int i = AssetCatalog.IndexOfSound(n); return i >= 0 ? n + "   " + AssetCatalog.Data.sounds[i].length.ToString("0.0") + " s" : n; }, n =>
+            {
+                var wav = WavTools.FromClip(AssetCatalog.SoundAt(AssetCatalog.IndexOfSound(n)));
+                if (wav == null) { Say("That sound cannot be copied (streamed or unreadable)."); Rebuild(); return; }
+                var r = ModStore.AddAsset(m, false, n, wav, entityId);
+                selAsset = null; Commit(r.Ok ? "Copied " + n + "." : r.Message);
+            });
+        }
+
+        private void PlayPreview(byte[] wav)
+        {
+            if (previewClip != null) Destroy(previewClip);
+            previewClip = WavTools.ToClip(wav, "preview");
+            if (previewClip == null) { Say("Could not decode that WAV."); return; }
+            preview.Stop(); preview.PlayOneShot(previewClip);
+        }
+
+        private void BuildLibrary(Transform l)
+        {
+            Heading(l, "Game assets");
+            if (!AssetCatalog.Loaded)
+            {
+                Line(l, "No catalog found. Run the 'export-catalog' workflow on GitHub (or in Unity:", null);
+                Line(l, "Pepeyo > Modding > Export Asset Catalog) and build again.", null);
+            }
+            else
+            {
+                var d = AssetCatalog.Data;
+                Line(l, d.entities.Count(e => e.isEntity) + " characters, " + d.entities.Count(e => !e.isEntity) + " objects, " + d.sprites.Length + " sprites, " + d.sounds.Length + " sounds.", null);
+                Line(l, AssetCatalog.HasPreviews ? "Previews included: sprites and sounds can be copied into your mod." : "Metadata only: export the catalog 'with previews' to copy sprites and sounds.", null);
+            }
+            Line(l, "+ OPEN THE ASSET LIBRARY", () => AssetLibraryUI.Open(transform), true);
+            Heading(l, "How to replace an asset");
+            Line(l, "1. Sprites / Sounds: START FROM a game asset, export it, edit it, REPLACE THE FILE.", null);
+            Line(l, "2. Or IMPORT your own PNG / WAV and type the name of the game asset it replaces.", null);
+            Line(l, "3. Characters: CHARACTERS > Copies makes new characters with their own sprites and sounds.", null);
+        }
+
+        // ============================================================ import flow (device files)
+        private void BeginImport(bool sprite, string entityId, string fixedTarget)
+        {
+            importSprite = sprite; importEntity = entityId; importTarget = fixedTarget;
+            WebFileSystem.PickFile(gameObject.name, nameof(OnFilePicked), nameof(OnFileError), ModStore.MaxFileBytes, sprite ? ".png" : ".wav");
+        }
+
+        // called by the browser file picker (SendMessage) - names must match
+        public void OnFilePicked(string payload)
+        {
+            int nl = payload.IndexOf('\n'); if (nl < 0) { Say("Could not read the file."); return; }
+            var name = payload.Substring(0, nl); byte[] bytes;
+            try { bytes = Convert.FromBase64String(payload.Substring(nl + 1)); } catch { Say("Could not read the file."); return; }
+            var stem = Path.GetFileNameWithoutExtension(name);
+            if (importTarget != null) { FinishImport(importTarget, bytes); return; }
+            Ask("Name of the game " + (importSprite ? "sprite" : "sound") + " this replaces:", stem, target => FinishImport(target.Trim(), bytes));
+        }
+        public void OnFileError(string message) => Say(message);
+
+        private void FinishImport(string target, byte[] bytes)
+        {
+            if (AssetCatalog.Loaded && !(importSprite ? AssetCatalog.HasSprite(target) : AssetCatalog.HasSound(target)))
+            { Say("The game has no " + (importSprite ? "sprite" : "sound") + " named '" + target + "'. Use START FROM to browse the names."); Rebuild(); return; }
+            var r = ModStore.AddAsset(m, importSprite, target, bytes, importEntity);
+            selAsset = null; Commit(r.Ok ? "Imported for " + target + "." : r.Message);
+        }
+
+        // ============================================================ CHARACTERS: copies
+        private string[] OwnIds() => (m.entities ?? new EntityDef[0]).Select(e => e.id).ToArray();
+
+        private void BuildCopies(Transform l)
+        {
+            Heading(l, "Characters in this mod (copies of existing ones)");
+            Line(l, "A copy has its own sprites, sounds and properties. Spawn it from the LOGIC tab.", null);
             var ents = (m.entities ?? new EntityDef[0]).ToList();
             foreach (var e in ents)
             {
                 var ee = e; bool sel = selEntity == e.id;
-                Line(l, (sel ? "> " : "   ") + e.id + "  (copy of " + e.baseEntity + ")", () => { selEntity = sel ? null : ee.id; Rebuild(); }, sel);
+                Line(l, (sel ? "> " : "   ") + e.id + "  (copy of " + e.baseEntity + ")", () => { selEntity = sel ? null : ee.id; selAsset = null; Rebuild(); }, sel);
                 if (!sel) continue;
                 Line(l, "Id:  " + e.id, () => Ask("Entity id (letters, digits, _):", e.id, v =>
                 {
                     v = v.Trim(); var old = e.id; if (v == old) return;
-                    e.id = v; foreach (var r in m.logic ?? new LogicRule[0]) foreach (var a in r.actions ?? new LogicAction[0]) { if (a.entity == old) a.entity = v; if (a.atEntity == old) a.atEntity = v; }
+                    e.id = v;
+                    foreach (var r in m.logic ?? new LogicRule[0]) foreach (var a in r.actions ?? new LogicAction[0]) { if (a.entity == old) a.entity = v; if (a.atEntity == old) a.atEntity = v; }
+                    foreach (var p in m.propertyOverrides ?? new PropertyOverride[0]) if (p.entity == old) p.entity = v;
                     selEntity = v; Commit();
                 }), false, 1);
-                Line(l, "Copy of:  " + e.baseEntity + "   (tap to change)", () => { e.baseEntity = StudioKit.Next(TemplateIds(), e.baseEntity); Commit(); }, false, 1);
-                int n = (e.spriteOverrides ?? new SpriteOverride[0]).Length;
-                Line(l, "Sprites replaced:  " + n + (n > 0 ? "   [clear]" : ""), n > 0 ? (Action)(() => { e.spriteOverrides = new SpriteOverride[0]; Commit(); }) : null, false, 1);
-                var sources = ModStore.List().Where(x => x.Manifest.id != m.id && (x.Manifest.spriteOverrides?.Length ?? 0) > 0).Select(x => x.Manifest.id).ToArray();
-                if (sources.Length == 0) Line(l, "Import a mod with sprites (e.g. Blue Shirt Baldi) to reuse its sprites here.", null, false, 1);
-                foreach (var src in sources)
+                Line(l, "Copy of:  " + e.baseEntity + "   (tap to change)", () => Pick("Copy which character?", LogicSchema.BaseEntities, s2 => s2, b => { ee.baseEntity = b; Commit(); }), false, 1);
+                Line(l, "SPRITES", null, true, 1);
+                BuildSprites(l, e.id);
+                Line(l, "SOUNDS", null, true, 1);
+                BuildSounds(l, e.id);
+                var sources = ModStore.List().Where(x => x.Manifest.id != m.id && ((x.Manifest.spriteOverrides?.Length ?? 0) > 0 || (x.Manifest.soundOverrides?.Length ?? 0) > 0)).Select(x => x.Manifest.id).ToList();
+                if (sources.Count > 0) Line(l, "+ USE THE ASSETS OF ANOTHER MOD", () => Pick("Copy sprites and sounds from", sources, s2 => s2, src =>
                 {
-                    var s = src; Line(l, "+ USE SPRITES FROM  " + s, () =>
-                    {
-                        e.spriteOverrides = ModStore.CopySprites(s, m.id);
-                        Commit("Copied " + e.spriteOverrides.Length + " sprites from " + s);
-                    }, true, 1);
-                }
-                Line(l, "Properties of this copy:", null, false, 1);
+                    ee.spriteOverrides = ModStore.CopySprites(src, m.id); ee.soundOverrides = ModStore.CopySounds(src, m.id);
+                    Commit("Copied " + ee.spriteOverrides.Length + " sprites and " + ee.soundOverrides.Length + " sounds from " + src);
+                }), true, 1);
+                Line(l, "PROPERTIES OF THIS COPY", null, true, 1);
                 var props = (e.propertyOverrides ?? new PropertyOverride[0]).ToList();
                 foreach (var p in props)
                 {
-                    var pp = p; Line(l, p.key + " = " + p.value + "   [remove]", () => { e.propertyOverrides = props.Where(x => x != pp).ToArray(); Commit(); }, false, 2);
+                    var pp = p; var meta = LogicSchema.Meta(e.baseEntity, p.key);
+                    Line(l, (meta.HasValue ? meta.Value.Label : p.key) + " = " + p.value + "   (tap to change, empty removes)", () => Ask(ValueHelp(meta), pp.value, v =>
+                    {
+                        v = v.Trim();
+                        if (v.Length == 0) { ee.propertyOverrides = props.Where(x => x != pp).ToArray(); Commit(); return; }
+                        var err = ValueError(meta, v); if (err != null) { Say(err); return; }
+                        pp.value = v; Commit();
+                    }), false, 2);
                 }
-                var keys = LogicSchema.KeysFor(e.baseEntity);
-                if (keys.Length > 0) Line(l, "+ ADD PROPERTY", () => Ask("Property (" + string.Join(", ", keys.Select(k => k.Substring(k.IndexOf('.') + 1))) + "):", "speed", name =>
+                Line(l, "+ ADD A PROPERTY", () =>
                 {
-                    var key = keys.FirstOrDefault(k => k.EndsWith("." + name.Trim())); if (key == null) { Say("Unknown property."); return; }
-                    Ask("Value for " + key + ":", "1", val => { props.Add(new PropertyOverride { entity = e.id, key = key, value = val.Trim() }); e.propertyOverrides = props.ToArray(); Commit(); });
-                }), true, 2);
-                Line(l, "DELETE ENTITY", () =>
+                    var all = LogicSchema.PropertiesOf(ee.baseEntity);
+                    if (all.Count == 0) { Say(ee.baseEntity + " has no properties to change."); return; }
+                    Pick("Property of " + ee.baseEntity, all.Select(x => x.Key), k => PropLabel(all.First(x => x.Key == k)), key =>
+                    {
+                        var meta = all.First(x => x.Key == key);
+                        Ask(ValueHelp(meta), string.IsNullOrEmpty(meta.Value) ? "1" : meta.Value, v =>
+                        {
+                            v = v.Trim(); var err = ValueError(meta, v); if (err != null) { Say(err); return; }
+                            props.RemoveAll(x => x.key == key); props.Add(new PropertyOverride { entity = ee.id, key = key, value = v });
+                            ee.propertyOverrides = props.ToArray(); Commit();
+                        });
+                    });
+                }, true, 2);
+                Line(l, "DELETE THIS CHARACTER", () =>
                 {
                     m.entities = ents.Where(x => x != ee).ToArray();
                     foreach (var r in m.logic ?? new LogicRule[0]) r.actions = (r.actions ?? new LogicAction[0]).Where(a => a.entity != ee.id).ToArray();
-                    selEntity = null; Commit("Entity deleted.");
+                    selEntity = null; Commit("Character deleted.");
                 }, true, 1);
             }
-            Line(l, "+ DUPLICATE AN ENTITY", () =>
+            Line(l, "+ DUPLICATE A CHARACTER", () => Pick("Which character do you want to copy?", LogicSchema.BaseEntities, s2 => s2, b =>
             {
-                string b = "Baldi", id = b + "Clone"; int i = 2;
-                while (ents.Any(x => x.id == id)) id = b + "Clone" + i++;
-                ents.Add(new EntityDef { id = id, baseEntity = b }); m.entities = ents.ToArray(); selEntity = id; Commit("Created " + id + ". Pick what it copies, then give it sprites.");
-            }, true);
+                string id = b + "Copy"; int i = 2;
+                while (ents.Any(x => x.id == id)) id = b + "Copy" + i++;
+                ents.Add(new EntityDef { id = id, baseEntity = b }); m.entities = ents.ToArray(); selEntity = id; Commit("Created " + id + ". Give it sprites and sounds below.");
+            }), true);
         }
 
-        // ------------------------------------------------------------ Map tab
+        // ============================================================ CHARACTERS / WORLD: tuning properties
+        private static string PropLabel(LogicSchema.PropMeta p) =>
+            p.Label + "   [" + p.Type + (p.Limited ? " " + AssetCatalog.Format(p.Min) + " to " + AssetCatalog.Format(p.Max) : "") + "]" + (string.IsNullOrEmpty(p.Value) ? "" : "  now " + p.Value);
+
+        private static string ValueHelp(LogicSchema.PropMeta? meta)
+        {
+            if (!meta.HasValue) return "New value:";
+            var p = meta.Value;
+            return p.Label + " (" + p.Type + (p.Limited ? ", " + AssetCatalog.Format(p.Min) + " to " + AssetCatalog.Format(p.Max) : "") + (p.Type == "bool" ? ", true or false" : "") + "):";
+        }
+
+        private static string ValueError(LogicSchema.PropMeta? meta, string v)
+        {
+            if (string.IsNullOrEmpty(v)) return "Type a value.";
+            if (!meta.HasValue) return null;
+            var p = meta.Value; float f;
+            if ((p.Type == "float" || p.Type == "int") && !float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out f)) return "'" + v + "' is not a number.";
+            if (p.Type == "bool" && v != "true" && v != "false" && v != "1" && v != "0") return "Type true or false.";
+            return null;
+        }
+
+        private static string Who(string id)
+        {
+            if (id == LogicSchema.PlayerId) return "Player  (you)";
+            if (id == "$event") return "the entity of the event";
+            var e = AssetCatalog.Entity(id);
+            return e != null && e.kind != id ? id + "   (" + e.kind + ")" : id;
+        }
+
+        private void BuildTuning(Transform l, bool characters)
+        {
+            Heading(l, characters ? "Change how characters and the player behave" : "Change doors, notebooks and other objects");
+            Line(l, "Tap a change to edit it; an empty value removes it. Applied when the entity appears.", null);
+            var all = (m.propertyOverrides ?? new PropertyOverride[0]).ToList(); int shown = 0;
+            foreach (var p in all)
+            {
+                if (LogicSchema.IsObject(p.entity) == characters) continue;
+                shown++; var pp = p; var meta = LogicSchema.Meta(p.entity, p.key);
+                Line(l, p.entity + " - " + (meta.HasValue ? meta.Value.Label : p.key) + " = " + p.value, () => Ask(ValueHelp(meta), pp.value, v =>
+                {
+                    v = v.Trim();
+                    if (v.Length == 0) { m.propertyOverrides = all.Where(x => x != pp).ToArray(); Commit("Removed."); return; }
+                    var err = ValueError(meta, v); if (err != null) { Say(err); return; }
+                    pp.value = v; Commit();
+                }));
+            }
+            if (shown == 0) Line(l, "(none yet)", null);
+            Line(l, "+ ADD A CHANGE", () => Pick(characters ? "Which character (or the player)?" : "Which object?", LogicSchema.TargetIds(characters, !characters), Who, ent =>
+            {
+                var props = LogicSchema.PropertiesOf(ent);
+                if (props.Count == 0) { Say(ent + " has no properties to change yet."); return; }
+                Pick("Property of " + ent, props.Select(x => x.Key), k => PropLabel(props.First(x => x.Key == k)), key =>
+                {
+                    var meta = props.First(x => x.Key == key);
+                    Ask(ValueHelp(meta), string.IsNullOrEmpty(meta.Value) ? "1" : meta.Value, v =>
+                    {
+                        v = v.Trim(); var err = ValueError(meta, v); if (err != null) { Say(err); return; }
+                        all.RemoveAll(x => x.entity == ent && x.key == key); all.Add(new PropertyOverride { entity = ent, key = key, value = v });
+                        m.propertyOverrides = all.ToArray(); Commit();
+                    });
+                });
+            }), true);
+        }
+
+        // ============================================================ WORLD: map
         private static string ShortPath(string path)
         {
             var parts = path.Split('/'); return parts.Length <= 2 ? path : ".../" + parts[parts.Length - 2] + "/" + parts[parts.Length - 1];
@@ -209,15 +564,17 @@ namespace Pepeyo.Modding.UI
                 var what = (p.move ? "moved " : "") + (p.rotate ? "rotated " : "") + (p.active == 0 ? "hidden " : p.active == 1 ? "shown " : "") + (p.blockAI ? "blocks-AI" : "");
                 Line(l, ShortPath(p.path) + "  -  " + what.Trim() + "   [remove]", () => { m.mapPatches = patches.Where(x => x != pp).ToArray(); Commit(); });
             }
-            var edits = m.propertyOverrides ?? new PropertyOverride[0];
-            Heading(l, "Character property changes (" + edits.Length + ")");
-            if (edits.Length == 0) Line(l, "(none yet)", null);
-            foreach (var e in edits) { var ee = e; Line(l, e.entity + "." + e.key + " = " + e.value + "   [remove]", () => { m.propertyOverrides = edits.Where(x => x != ee).ToArray(); Commit(); }); }
         }
 
-        // ------------------------------------------------------------ Logic tab
+        // ============================================================ LOGIC: rules
         private string[] EntityChoices(bool includeEvent) =>
-            (includeEvent ? new[] { "$event" } : new string[0]).Concat(LogicSchema.BaseEntities).Concat((m.entities ?? new EntityDef[0]).Select(e => e.id)).ToArray();
+            (includeEvent ? new[] { "$event" } : new string[0]).Concat(LogicSchema.TargetIds(true, true)).Concat(OwnIds()).Distinct().ToArray();
+
+        private string ResolveBase(string id)
+        {
+            var d = (m.entities ?? new EntityDef[0]).FirstOrDefault(e => e.id == id);
+            return d != null ? d.baseEntity : id;
+        }
 
         private void BuildLogic(Transform l)
         {
@@ -226,7 +583,7 @@ namespace Pepeyo.Modding.UI
             foreach (var r in rules)
             {
                 var rr = r; bool sel = selRule == r.id;
-                Line(l, (sel ? "> " : "   ") + (string.IsNullOrEmpty(r.name) ? r.id : r.name) + (r.enabled ? "" : "  (off)"), () => { selRule = sel ? null : rr.id; Rebuild(); }, sel);
+                Line(l, (sel ? "> " : "   ") + (string.IsNullOrEmpty(r.name) ? r.id : r.name) + (r.enabled ? "" : "  (off)"), () => { selRule = sel ? null : rr.id; selCond = selAct = -1; Rebuild(); }, sel);
                 if (sel) RuleEditor(l, r, rules);
             }
             Line(l, "+ NEW RULE", () =>
@@ -240,31 +597,31 @@ namespace Pepeyo.Modding.UI
         private void RuleEditor(Transform l, LogicRule r, List<LogicRule> rules)
         {
             Line(l, "Name:  " + r.name, () => Ask("Rule name:", r.name, v => { r.name = v.Trim(); Commit(); }), false, 1);
-            Line(l, "WHEN  " + LogicSchema.Label(r.on) + "   (tap to change)", () => { r.on = StudioKit.Next(LogicSchema.Events, r.on); Commit(); }, false, 1);
-            var filters = new[] { "" }.Concat(EntityChoices(false)).ToArray();
-            Line(l, "  only for entity:  " + (string.IsNullOrEmpty(r.onEntity) ? "anyone" : r.onEntity), () => { r.onEntity = StudioKit.Next(filters, r.onEntity ?? ""); Commit(); }, false, 1);
+            Line(l, "WHEN  " + LogicSchema.Label(r.on) + "   (tap to change)", () => Pick("When does this rule run?", LogicSchema.Events, LogicSchema.Label, ev => { r.on = ev; Commit(); }), false, 1);
+            Line(l, "only for entity:  " + (string.IsNullOrEmpty(r.onEntity) ? "anyone" : r.onEntity), () =>
+                Pick("Only when the event concerns...", new[] { "" }.Concat(EntityChoices(false)), s => s == "" ? "anyone" : Who(s), id => { r.onEntity = id; Commit(); }), false, 1);
 
             Line(l, "IF", null, true, 1);
             var conds = (r.conditions ?? new LogicCondition[0]).ToList();
             if (conds.Count == 0) Line(l, "(always)", null, false, 2);
-            foreach (var c in conds)
+            for (int i = 0; i < conds.Count; i++)
             {
-                var cc = c;
-                Line(l, LogicSchema.Label(c.type) + "  " + CondValue(c) + "   [remove]", () => { r.conditions = conds.Where(x => x != cc).ToArray(); Commit(); }, false, 2);
-                Line(l, "change type / value", () => EditCondition(c, r), false, 3);
+                int ci = i; var c = conds[i]; bool open = selCond == i;
+                Line(l, (open ? "> " : "") + LogicSchema.Label(c.type) + "  " + CondValue(c), () => { selCond = open ? -1 : ci; Rebuild(); }, open, 2);
+                if (open) CondEditor(l, r, conds, c);
             }
-            Line(l, "+ ADD CONDITION", () => { conds.Add(new LogicCondition { type = LogicSchema.CondNotebooks, value = "1" }); r.conditions = conds.ToArray(); Commit(); }, true, 2);
+            Line(l, "+ ADD CONDITION", () => { var c = new LogicCondition(); ResetCond(c, LogicSchema.CondNotebooks); conds.Add(c); r.conditions = conds.ToArray(); selCond = conds.Count - 1; Commit(); }, true, 2);
 
             Line(l, "THEN", null, true, 1);
             var acts = (r.actions ?? new LogicAction[0]).ToList();
             if (acts.Count == 0) Line(l, "(nothing yet)", null, false, 2);
-            foreach (var a in acts)
+            for (int i = 0; i < acts.Count; i++)
             {
-                var aa = a;
-                Line(l, LogicSchema.Label(a.type) + "   [remove]", () => { r.actions = acts.Where(x => x != aa).ToArray(); Commit(); }, false, 2);
-                ActionEditor(l, a);
+                int ai = i; var a = acts[i]; bool open = selAct == i;
+                Line(l, (open ? "> " : "") + LogicSchema.Label(a.type) + "  " + ActText(a), () => { selAct = open ? -1 : ai; Rebuild(); }, open, 2);
+                if (open) ActionEditor(l, r, acts, ai);
             }
-            Line(l, "+ ADD ACTION", () => { acts.Add(new LogicAction { type = LogicSchema.ActSpawn, entity = (m.entities?.Length ?? 0) > 0 ? m.entities[0].id : "" }); r.actions = acts.ToArray(); Commit(); }, true, 2);
+            Line(l, "+ ADD ACTION", () => { var a = new LogicAction(); ResetAct(a, LogicSchema.ActMessage); acts.Add(a); r.actions = acts.ToArray(); selAct = acts.Count - 1; Commit(); }, true, 2);
 
             Line(l, "Runs only once:  " + (r.once ? "YES" : "no"), () => { r.once = !r.once; Commit(); }, false, 1);
             Line(l, "Rule enabled:  " + (r.enabled ? "YES" : "no"), () => { r.enabled = !r.enabled; Commit(); }, false, 1);
@@ -277,96 +634,241 @@ namespace Pepeyo.Modding.UI
             {
                 case LogicSchema.CondEntityExists: return c.entity;
                 case LogicSchema.CondProperty: return c.entity + "." + c.key + " " + c.op + " " + c.value;
+                case LogicSchema.CondItem: return LogicSchema.ItemName(c.value);
                 default: return c.value;
             }
         }
 
-        private void EditCondition(LogicCondition c, LogicRule r)
+        private static string ActText(LogicAction a)
         {
-            c.type = StudioKit.Next(LogicSchema.Conditions, c.type);
-            if (c.type == LogicSchema.CondEntityExists) { c.entity = c.entity ?? "Baldi"; Commit(); }
-            else if (c.type == LogicSchema.CondProperty)
+            switch (a.type)
             {
-                c.entity = string.IsNullOrEmpty(c.entity) ? "Baldi" : c.entity; c.op = string.IsNullOrEmpty(c.op) ? ">=" : c.op;
-                var keys = LogicSchema.KeysFor(ResolveBase(c.entity)); c.key = keys.Length > 0 ? keys[0] : ""; c.value = "1";
-                Commit("Tap the condition again to cycle; tap its text lines to edit entity, property, operator and value.");
-                Ask("Compare: entity.property operator value  (e.g. Baldi BaldiScript.speed >= 20)", c.entity + " " + c.key + " " + c.op + " " + c.value, v =>
-                {
-                    var p = v.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-                    if (p.Length == 4) { c.entity = p[0]; c.key = p[1]; c.op = p[2]; c.value = p[3]; Commit(); } else Say("Format: entity property operator value");
-                });
+                case LogicSchema.ActMessage: return "\"" + a.value + "\"";
+                case LogicSchema.ActSound: return a.value;
+                case LogicSchema.ActItem: return LogicSchema.ItemName(a.value);
+                case LogicSchema.ActSetProperty: return a.entity + "." + a.key + " = " + a.value;
+                case LogicSchema.ActLog: return a.value;
+                case LogicSchema.ActNotebook: return "x" + (a.amount <= 0f ? 1 : Mathf.RoundToInt(a.amount));
+                default: return a.entity;
             }
-            else Ask(c.type == LogicSchema.CondChance ? "Chance in % (0-100):" : "Notebooks needed:", string.IsNullOrEmpty(c.value) ? "1" : c.value, v => { c.value = v.Trim(); Commit(); });
         }
 
-        private void ActionEditor(Transform l, LogicAction a)
+        private void ResetCond(LogicCondition c, string type)
         {
-            Line(l, "change action type", () => { a.type = StudioKit.Next(LogicSchema.Actions, a.type); Commit(); }, false, 3);
+            c.type = type; c.entity = c.key = c.op = c.value = "";
+            switch (type)
+            {
+                case LogicSchema.CondNotebooks: c.value = "1"; break;
+                case LogicSchema.CondChance: c.value = "50"; break;
+                case LogicSchema.CondEntityExists: c.entity = "Baldi"; break;
+                case LogicSchema.CondItem: c.value = "1"; break;
+                case LogicSchema.CondSeconds: c.value = "30"; break;
+                case LogicSchema.CondProperty:
+                    c.entity = "Baldi"; c.op = ">="; c.value = "1"; var k = LogicSchema.KeysFor("Baldi"); c.key = k.Length > 0 ? k[0] : ""; break;
+            }
+        }
+
+        private void CondEditor(Transform l, LogicRule r, List<LogicCondition> conds, LogicCondition c)
+        {
+            Line(l, "Type:  " + LogicSchema.Label(c.type) + "   (tap to change)", () => Pick("Condition type", LogicSchema.Conditions, LogicSchema.Label, t => { ResetCond(c, t); Commit(); }), false, 3);
+            switch (c.type)
+            {
+                case LogicSchema.CondNotebooks: Line(l, "Notebooks:  " + c.value, () => Ask("Notebooks needed:", c.value, v => { c.value = v.Trim(); Commit(); }), false, 3); break;
+                case LogicSchema.CondChance: Line(l, "Chance (%):  " + c.value, () => Ask("Chance in % (0-100):", c.value, v => { c.value = v.Trim(); Commit(); }), false, 3); break;
+                case LogicSchema.CondSeconds: Line(l, "Seconds:  " + c.value, () => Ask("Seconds since the game started:", c.value, v => { c.value = v.Trim(); Commit(); }), false, 3); break;
+                case LogicSchema.CondItem: Line(l, "Item:  " + LogicSchema.ItemName(c.value), () => PickItem(id => { c.value = id; Commit(); }), false, 3); break;
+                case LogicSchema.CondEntityExists: Line(l, "Entity:  " + c.entity, () => Pick("Which entity?", EntityChoices(false), Who, id => { c.entity = id; Commit(); }), false, 3); break;
+                case LogicSchema.CondProperty:
+                    Line(l, "Entity:  " + c.entity, () => Pick("Which entity?", EntityChoices(false), Who, id =>
+                    { c.entity = id; var k = LogicSchema.KeysFor(ResolveBase(id)); c.key = k.Length > 0 ? k[0] : ""; Commit(); }), false, 3);
+                    Line(l, "Property:  " + c.key, () =>
+                    {
+                        var all = LogicSchema.PropertiesOf(ResolveBase(c.entity));
+                        Pick("Property of " + c.entity, all.Select(x => x.Key), k => PropLabel(all.First(x => x.Key == k)), k => { c.key = k; Commit(); });
+                    }, false, 3);
+                    Line(l, "Operator:  " + c.op, () => Pick("Operator", LogicSchema.Ops, s => s, o => { c.op = o; Commit(); }), false, 3);
+                    Line(l, "Value:  " + c.value, () => Ask("Compare with (number, true/false or text):", c.value, v => { c.value = v.Trim(); Commit(); }), false, 3);
+                    break;
+            }
+            Line(l, "Remove this condition", () => { r.conditions = conds.Where(x => x != c).ToArray(); selCond = -1; Commit(); }, true, 3);
+        }
+
+        private void PickItem(Action<string> done) =>
+            Pick("Which item?", Enumerable.Range(1, LogicSchema.Items.Length - 1).Select(i => i.ToString()), s => LogicSchema.Items[int.Parse(s)], done);
+
+        private List<string> DoorIds() =>
+            AssetCatalog.Loaded ? AssetCatalog.Data.entities.Where(e => e.kind == "Door").Select(e => e.id).ToList() : new List<string>();
+
+        private List<string> SoundChoices()
+        {
+            var list = new List<string>();
+            var dir = Path.Combine(ModStore.Root, m.id, "sounds");
+            if (Directory.Exists(dir)) foreach (var f in Directory.GetFiles(dir, "*.wav")) list.Add("sounds/" + Path.GetFileName(f));
+            if (AssetCatalog.Loaded) list.AddRange(AssetCatalog.Data.sounds.Select(s => s.name));
+            return list;
+        }
+
+        private void ResetAct(LogicAction a, string type)
+        {
+            a.type = type; a.entity = a.key = a.value = a.atEntity = ""; a.amount = 0f; a.hasPosition = false; a.x = a.y = a.z = a.offsetX = a.offsetY = a.offsetZ = 0f;
+            switch (type)
+            {
+                case LogicSchema.ActSpawn: a.entity = OwnIds().FirstOrDefault() ?? ""; break;
+                case LogicSchema.ActTeleport: a.entity = "$event"; a.hasPosition = true; break;
+                case LogicSchema.ActDespawn: a.entity = OwnIds().FirstOrDefault() ?? ""; break;
+                case LogicSchema.ActSetProperty: { a.entity = "Baldi"; var k = LogicSchema.KeysFor("Baldi"); a.key = k.Length > 0 ? k[0] : ""; a.value = "1"; break; }
+                case LogicSchema.ActMessage: a.value = "Hello!"; a.amount = 4f; break;
+                case LogicSchema.ActSound: a.value = SoundChoices().FirstOrDefault() ?? ""; a.amount = 1f; break;
+                case LogicSchema.ActItem: a.value = "1"; break;
+                case LogicSchema.ActNotebook: a.amount = 1f; break;
+                case LogicSchema.ActLock: a.entity = DoorIds().FirstOrDefault() ?? ""; a.amount = 15f; break;
+                case LogicSchema.ActUnlock: a.entity = DoorIds().FirstOrDefault() ?? ""; break;
+                case LogicSchema.ActLog: a.value = "log"; break;
+            }
+        }
+
+        private void ActionEditor(Transform l, LogicRule r, List<LogicAction> acts, int index)
+        {
+            var a = acts[index];
+            Line(l, "Type:  " + LogicSchema.Label(a.type) + "   (tap to change)", () => Pick("Action type", LogicSchema.Actions, LogicSchema.Label, t => { ResetAct(a, t); Commit(); }), false, 3);
+            Line(l, LogicSchema.Help(a.type), null, false, 3);
             switch (a.type)
             {
                 case LogicSchema.ActSpawn:
-                    Line(l, "Entity:  " + (string.IsNullOrEmpty(a.entity) ? "(create one in Entities)" : a.entity), () => { a.entity = StudioKit.Next((m.entities ?? new EntityDef[0]).Select(e => e.id).ToArray(), a.entity); Commit(); }, false, 3);
-                    WhereEditor(l, a); break;
+                    Line(l, "Character:  " + (string.IsNullOrEmpty(a.entity) ? "(create one in CHARACTERS > Copies)" : a.entity), () => Pick("Which of your characters?", OwnIds(), s => s, id => { a.entity = id; Commit(); }), false, 3);
+                    WhereEditor(l, r, acts, index, false); break;
                 case LogicSchema.ActTeleport:
-                    Line(l, "Entity:  " + a.entity, () => { a.entity = StudioKit.Next(EntityChoices(true), a.entity ?? ""); Commit(); }, false, 3);
-                    WhereEditor(l, a); break;
+                    Line(l, "Entity:  " + a.entity, () => Pick("Move which entity?", EntityChoices(true), Who, id => { a.entity = id; Commit(); }), false, 3);
+                    WhereEditor(l, r, acts, index, false); break;
                 case LogicSchema.ActDespawn:
-                    Line(l, "Entity:  " + a.entity + "   (only mod-made entities)", () => { a.entity = StudioKit.Next((m.entities ?? new EntityDef[0]).Select(e => e.id).ToArray(), a.entity); Commit(); }, false, 3); break;
+                    Line(l, "Character:  " + a.entity + "   (only ones this mod made)", () => Pick("Remove which character?", OwnIds(), s => s, id => { a.entity = id; Commit(); }), false, 3); break;
                 case LogicSchema.ActSetProperty:
-                    Line(l, "Entity:  " + a.entity, () => { a.entity = StudioKit.Next(EntityChoices(true), a.entity ?? ""); Commit(); }, false, 3);
-                    var keys = LogicSchema.KeysFor(string.IsNullOrEmpty(a.entity) || a.entity == "$event" ? "Baldi" : ResolveBase(a.entity));
-                    Line(l, "Property:  " + (string.IsNullOrEmpty(a.key) ? "(none)" : a.key), () => { a.key = StudioKit.Next(keys, a.key ?? ""); Commit(); }, false, 3);
+                    Line(l, "Entity:  " + a.entity, () => Pick("Change which entity?", EntityChoices(true), Who, id =>
+                    { a.entity = id; var k = LogicSchema.KeysFor(id == "$event" ? "Baldi" : ResolveBase(id)); a.key = k.Length > 0 ? k[0] : ""; Commit(); }), false, 3);
+                    Line(l, "Property:  " + (string.IsNullOrEmpty(a.key) ? "(none)" : a.key), () =>
+                    {
+                        var all = LogicSchema.PropertiesOf(a.entity == "$event" || string.IsNullOrEmpty(a.entity) ? "Baldi" : ResolveBase(a.entity));
+                        Pick("Property", all.Select(x => x.Key), k => PropLabel(all.First(x => x.Key == k)), k => { a.key = k; Commit(); });
+                    }, false, 3);
                     Line(l, "Value:  " + a.value, () => Ask("New value:", a.value ?? "1", v => { a.value = v.Trim(); Commit(); }), false, 3); break;
+                case LogicSchema.ActMessage:
+                    Line(l, "Text:  " + a.value, () => Ask("Message to show:", a.value ?? "", v => { a.value = v; Commit(); }), false, 3);
+                    Line(l, "Seconds on screen:  " + F(a.amount), () => Ask("Seconds (1-30):", F(a.amount), v => { a.amount = Num(v, 4f); Commit(); }), false, 3); break;
+                case LogicSchema.ActSound:
+                    Line(l, "Sound:  " + a.value, () => Pick("Which sound?", SoundChoices(), s => s.EndsWith(".wav") ? "[mod]  " + s : "[game]  " + s, s => { a.value = s; Commit(); }), false, 3);
+                    Line(l, "Volume (0-1):  " + F(a.amount <= 0f ? 1f : a.amount), () => Ask("Volume 0 to 1:", F(a.amount <= 0f ? 1f : a.amount), v => { a.amount = Mathf.Clamp01(Num(v, 1f)); Commit(); }), false, 3);
+                    WhereEditor(l, r, acts, index, true); break;
+                case LogicSchema.ActItem:
+                    Line(l, "Item:  " + LogicSchema.ItemName(a.value), () => PickItem(id => { a.value = id; Commit(); }), false, 3); break;
+                case LogicSchema.ActNotebook:
+                    Line(l, "How many:  " + F(a.amount <= 0f ? 1f : a.amount), () => Ask("Notebooks to count (1-10):", F(a.amount <= 0f ? 1f : a.amount), v => { a.amount = Mathf.Clamp(Num(v, 1f), 1f, 10f); Commit(); }), false, 3); break;
+                case LogicSchema.ActLock:
+                case LogicSchema.ActUnlock:
+                    Line(l, "Door:  " + a.entity, () =>
+                    {
+                        var doors = DoorIds();
+                        if (doors.Count > 0) Pick("Which door?", doors, s => s, id => { a.entity = id; Commit(); });
+                        else Ask("Door id (for example Door_01):", a.entity, v => { a.entity = v.Trim(); Commit(); });
+                    }, false, 3);
+                    if (a.type == LogicSchema.ActLock) Line(l, "Seconds locked:  " + F(a.amount), () => Ask("Seconds:", F(a.amount), v => { a.amount = Num(v, 15f); Commit(); }), false, 3);
+                    break;
                 case LogicSchema.ActLog:
                     Line(l, "Message:  " + a.value, () => Ask("Message:", a.value ?? "", v => { a.value = v; Commit(); }), false, 3); break;
             }
+            Line(l, "Remove this action", () => { r.actions = acts.Where(x => x != a).ToArray(); selAct = -1; Commit(); }, true, 3);
         }
 
-        private void WhereEditor(Transform l, LogicAction a)
+        private void WhereEditor(Transform l, LogicRule r, List<LogicAction> acts, int index, bool allowEverywhere)
         {
-            string mode = !string.IsNullOrEmpty(a.atEntity) ? "at an entity" : a.hasPosition ? "at coordinates" : "at the original's position";
+            var a = acts[index];
+            string mode = !string.IsNullOrEmpty(a.atEntity) ? "at an entity" : a.hasPosition ? "at coordinates" : allowEverywhere ? "everywhere (no position)" : "at the original's position";
             Line(l, "Where:  " + mode + "   (tap to change)", () =>
             {
-                if (mode == "at the original's position") { a.hasPosition = true; a.atEntity = ""; }
-                else if (mode == "at coordinates") { a.hasPosition = false; a.atEntity = "Baldi"; }
-                else { a.hasPosition = false; a.atEntity = ""; }
+                if (!string.IsNullOrEmpty(a.atEntity)) { a.atEntity = ""; a.hasPosition = true; }
+                else if (a.hasPosition) { a.hasPosition = false; }
+                else { a.atEntity = "Baldi"; }
                 Commit();
             }, false, 3);
-            if (!string.IsNullOrEmpty(a.atEntity)) Line(l, "Position of:  " + a.atEntity, () => { a.atEntity = StudioKit.Next(EntityChoices(true), a.atEntity); Commit(); }, false, 4);
-            Line(l, "+ PICK ON THE MAP  (opens the school)", () =>
-            {
-                var rule = (m.logic ?? new LogicRule[0]).FirstOrDefault(r => r.actions != null && Array.IndexOf(r.actions, a) >= 0);
-                if (rule == null) return;
-                MapEditorSession.Begin(m.id, rule.id, Array.IndexOf(rule.actions, a));
-            }, true, 4);
-            if (a.hasPosition) Line(l, "Coordinates:  " + F(a.x) + ", " + F(a.y) + ", " + F(a.z) + "   (the Map Editor will pick these)", () =>
+            if (!string.IsNullOrEmpty(a.atEntity)) Line(l, "Position of:  " + a.atEntity, () => Pick("At which entity?", EntityChoices(true), Who, id => { a.atEntity = id; Commit(); }), false, 4);
+            Line(l, "+ PICK ON THE MAP  (opens the school)", () => MapEditorSession.Begin(m.id, r.id, index), true, 4);
+            if (a.hasPosition) Line(l, "Coordinates:  " + F(a.x) + ", " + F(a.y) + ", " + F(a.z), () =>
                 Ask("Coordinates x, y, z:", F(a.x) + ", " + F(a.y) + ", " + F(a.z), v =>
                 {
                     var p = v.Split(new[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries);
-                    if (p.Length == 3 && float.TryParse(p[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x) && float.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y) && float.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var z))
+                    float x, y, z;
+                    if (p.Length == 3 && float.TryParse(p[0], NumberStyles.Float, CultureInfo.InvariantCulture, out x) && float.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out y) && float.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out z))
                     { a.x = x; a.y = y; a.z = z; Commit(); }
                     else Say("Type three numbers, like: 10, 0, -25");
                 }), false, 4);
         }
 
-        private static string F(float f) => f.ToString("0.##", CultureInfo.InvariantCulture);
-
-        // ============================================================ text entry
-        private void Ask(string title, string def, Action<string> done) => TextPrompt.Ask(skin, transform, title, def, done);
-
-        private string ResolveBase(string id)
+        // ============================================================ LOGIC: guide
+        private void BuildGuide(Transform l)
         {
-            var d = (m.entities ?? new EntityDef[0]).FirstOrDefault(e => e.id == id);
-            return d != null ? d.baseEntity : id;
+            Heading(l, "Events (WHEN)");
+            foreach (var e in LogicSchema.Events) { Line(l, LogicSchema.Label(e), null, true); Line(l, LogicSchema.Help(e), null, false, 1); }
+            Heading(l, "Conditions (IF)");
+            foreach (var c in LogicSchema.Conditions) { Line(l, LogicSchema.Label(c), null, true); Line(l, LogicSchema.Help(c), null, false, 1); }
+            Heading(l, "Actions (THEN)");
+            foreach (var a in LogicSchema.Actions) { Line(l, LogicSchema.Label(a), null, true); Line(l, LogicSchema.Help(a), null, false, 1); }
+            Heading(l, "Tips");
+            Line(l, "'the entity of the event' targets whoever triggered the rule (the door that opened, the item taker...).", null);
+            Line(l, "Limits: 128 rules, 32 actions per rule, 16 spawned characters at once.", null);
+            Line(l, "Rules run one frame after the event. Mods never run code: only these blocks.", null);
         }
 
+        // ============================================================ FINISH
+        private void BuildCheck(Transform l)
+        {
+            var mod = ModStore.List().Find(x => x.Manifest.id == modId); if (mod == null) return;
+            var issues = ModCheck.Run(mod, ModStore.List());
+            Heading(l, "Check: " + issues.Count(i => i.Level == IssueLevel.Error) + " errors, " + issues.Count(i => i.Level == IssueLevel.Warning) + " warnings");
+            Line(l, ModCheck.Summary(m), null);
+            foreach (var i in issues) Line(l, i.Tag + i.Text, null);
+            var unused = ModStore.UnusedFiles(m);
+            if (unused.Count > 0) Line(l, "+ CLEAN UNUSED FILES  (" + unused.Count + ")", () => { var n = ModStore.CleanUnused(m); Say("Deleted " + n + " file(s)."); Rebuild(); }, true);
+            Line(l, "+ CHECK AGAIN", () => Rebuild(), true);
+        }
+
+        private void BuildShare(Transform l)
+        {
+            var mod = ModStore.List().Find(x => x.Manifest.id == modId); if (mod == null) return;
+            Heading(l, m.name + "  v" + m.version);
+            Line(l, "Size on device:  " + Size(ModStore.DiskBytes(m.id)) + "   -   " + (mod.Enabled ? "ENABLED" : "disabled"), null);
+            Line(l, mod.Enabled ? "+ DISABLE THIS MOD" : "+ ENABLE THIS MOD", () =>
+            {
+                if (!mod.Enabled) { var missing = ModStore.MissingDependencies(mod, ModStore.List()); if (missing.Count > 0) { Say("Install first: " + string.Join(", ", missing.ToArray())); return; } }
+                ModStore.SetEnabled(m.id, !mod.Enabled); Say(mod.Enabled ? "Disabled." : "Enabled. Applies in the next game."); Rebuild();
+            }, true);
+            Line(l, "+ EXPORT AS .ZIP  (share it, back it up)", () =>
+            {
+                var data = ModStore.Export(m.id); if (data == null) { Say("Could not export."); return; }
+                WebFileSystem.Download(m.id + ".zip", data); Say("Exported " + m.id + ".zip");
+            }, true);
+            Line(l, "+ MAKE AN EDITABLE COPY", () => { var r = ModStore.Duplicate(m.id); Say(r.Message); if (r.Ok) OpenMod(r.ModId); }, true);
+            Line(l, deleteArmed ? "TAP AGAIN TO DELETE THIS MOD FOR EVER" : "DELETE THIS MOD", () =>
+            {
+                if (!deleteArmed) { deleteArmed = true; Say("Tap DELETE again to confirm."); Rebuild(); return; }
+                ModStore.Delete(m.id); deleteArmed = false; Say("Mod deleted."); ShowModList();
+            }, true);
+        }
+
+        // ============================================================ text entry + helpers
+        private void Ask(string title, string def, Action<string> done) => TextPrompt.Ask(skin, transform, title, def, done);
+
+        private static string F(float f) => f.ToString("0.##", CultureInfo.InvariantCulture);
+        private static float Num(string s, float fallback) => float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var f) ? f : fallback;
+        private static string Size(long bytes) => bytes >= 1048576 ? (bytes / 1048576f).ToString("0.0") + " MB" : Mathf.Max(1, (int)(bytes / 1024)) + " KB";
+
         // ============================================================ layout helpers
+        private void ClearThumbs() { foreach (var t in thumbs) if (t != null) Destroy(t); thumbs.Clear(); }
+
         private Transform NewList()
         {
-            Clear(body);
+            Clear(body); ClearThumbs();
             var scroll = new GameObject("Scroll", typeof(RectTransform), typeof(ScrollRect), typeof(RectMask2D), typeof(Image));
             scroll.transform.SetParent(body, false);
-            var srt = (RectTransform)scroll.transform; srt.anchorMin = Vector2.zero; srt.anchorMax = Vector2.one; srt.offsetMin = srt.offsetMax = Vector2.zero;
+            var srt = (RectTransform)scroll.transform; Anchor(srt, 0, 0, 1, 1);
             scroll.GetComponent<Image>().color = new Color(0, 0, 0, 0.03f);
             var content = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
             content.transform.SetParent(scroll.transform, false);
@@ -387,8 +889,27 @@ namespace Pepeyo.Modding.UI
         {
             GameObject go;
             if (click != null) go = StudioKit.TextButton(l, skin.font, text, 28, TextAnchor.MiddleLeft, indent * 36f, click, emphasis);
-            else { var t = StudioKit.MakeText(l, skin.font, text, 28, TextAnchor.MiddleLeft, emphasis); var rt = (RectTransform)t.transform; go = t.gameObject; t.text = new string(' ', indent * 4) + text; }
+            else { var t = StudioKit.MakeText(l, skin.font, new string(' ', indent * 4) + text, 28, TextAnchor.MiddleLeft, emphasis); go = t.gameObject; }
             var le = go.AddComponent<LayoutElement>(); le.minHeight = 50; le.preferredHeight = 50;
+        }
+
+        private void PickerLine(Transform l, string text, Action onDown, int indent)
+        {
+            var go = StudioKit.PickerButton(l, skin.font, text, 28, TextAnchor.MiddleLeft, indent * 36f, onDown, true);
+            var le = go.AddComponent<LayoutElement>(); le.minHeight = 50; le.preferredHeight = 50;
+        }
+
+        private void ThumbLine(Transform l, Texture2D tex, string text, Action click, bool emphasis)
+        {
+            var row = new GameObject("Row", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            row.transform.SetParent(l, false);
+            var h = row.GetComponent<HorizontalLayoutGroup>(); h.childControlWidth = h.childControlHeight = true; h.childForceExpandWidth = true; h.spacing = 10;
+            var le = row.GetComponent<LayoutElement>(); le.minHeight = 70; le.preferredHeight = 70;
+            var img = new GameObject("Thumb", typeof(RectTransform), typeof(RawImage), typeof(LayoutElement)); img.transform.SetParent(row.transform, false);
+            var ri = img.GetComponent<RawImage>(); ri.texture = tex; ri.raycastTarget = false; ri.enabled = tex != null;
+            var ile = img.GetComponent<LayoutElement>(); ile.minWidth = ile.preferredWidth = 64; ile.minHeight = ile.preferredHeight = 64;
+            var b = StudioKit.TextButton(row.transform, skin.font, text, 28, TextAnchor.MiddleLeft, 0, click, emphasis);
+            b.AddComponent<LayoutElement>().flexibleWidth = 1;
         }
 
         private RectTransform NewRect(string name, float x0, float y0, float x1, float y1)
@@ -411,5 +932,4 @@ namespace Pepeyo.Modding.UI
             return id;
         }
     }
-
 }

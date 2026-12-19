@@ -13,7 +13,7 @@ namespace Pepeyo.Modding.UI
     public class AssetLibraryUI : MonoBehaviour
     {
         public const string ObjectName = "PepeyoAssetLibrary";
-        private enum Tab { Entities, Objects, Sprites, Sounds }
+        private enum Tab { Entities, Objects, Sprites, Sounds, Prefabs }
         private const int PageSize = 25;
 
         private ModUISkin skin;
@@ -22,6 +22,7 @@ namespace Pepeyo.Modding.UI
         private Tab tab = Tab.Entities;
         private string filter = ""; private int page; private string selected;
         private AudioSource preview;
+        private List<string> picker; private Func<string, string> pickerLabel; private Action<string> pickerDone;
 
         public static void Open(Transform anyUnderCanvas)
         {
@@ -65,10 +66,18 @@ namespace Pepeyo.Modding.UI
                     () => { tab = tt; page = 0; selected = null; Rebuild(); }, t == tab);
             }
             var l = NewList();
+            if (picker != null)
+            {
+                Heading(l, "Add it to which mod?");
+                Line(l, "CANCEL", () => { picker = null; Rebuild(); }, true);
+                foreach (var id in picker) { var i2 = id; Line(l, pickerLabel(id), () => { var done = pickerDone; picker = null; Rebuild(); done(i2); }); }
+                return;
+            }
             if (!AssetCatalog.Loaded)
             {
                 Heading(l, "No catalog found.");
-                Line(l, "In Unity run:  Pepeyo > Modding > Export Asset Catalog (with previews)", null);
+                Line(l, "Run the 'export-catalog' workflow on GitHub (Actions tab),", null);
+                Line(l, "or in Unity:  Pepeyo > Modding > Export Asset Catalog (with previews).", null);
                 Line(l, "Then build the game again.", null);
                 return;
             }
@@ -79,14 +88,39 @@ namespace Pepeyo.Modding.UI
                 case Tab.Entities: EntityList(l, true); break;
                 case Tab.Objects: EntityList(l, false); break;
                 case Tab.Sprites: SpriteList(l); break;
-                default: SoundList(l); break;
+                case Tab.Sounds: SoundList(l); break;
+                default: PrefabList(l); break;
             }
+        }
+
+        private void PrefabList(Transform l)
+        {
+            Line(l, "Prefabs are built into the game; mods cannot add them, but their sprites and sounds can be replaced.", null);
+            foreach (var p in AssetCatalog.Data.prefabs.Where(x => Match(x.name)))
+                Line(l, p.name + "     " + p.path, null);
+        }
+
+        private void UseInMod(bool sprite, string target, byte[] bytes)
+        {
+            var mods = ModStore.List();
+            if (mods.Count == 0) { Say("Create a mod first (Mod creator > NEW EMPTY MOD)."); return; }
+            if (bytes == null) { Say("Could not read that asset."); return; }
+            var ids = mods.Select(x => x.Manifest.id).ToList();
+            var names = mods.ToDictionary(x => x.Manifest.id, x => x.Manifest.name);
+            picker = new List<string>(ids); pickerLabel = id => names[id] + "  (" + id + ")";
+            pickerDone = id =>
+            {
+                var mod = ModStore.List().Find(x => x.Manifest.id == id); if (mod == null) return;
+                var r = ModStore.AddAsset(mod.Manifest, sprite, target, bytes, null);
+                Say(r.Ok ? "Added " + target + " to " + mod.Manifest.name + "." : r.Message);
+            };
+            Rebuild();
         }
 
         private int Count(Tab t)
         {
             var d = AssetCatalog.Data;
-            switch (t) { case Tab.Entities: return d.entities.Count(e => e.isEntity); case Tab.Objects: return d.entities.Count(e => !e.isEntity); case Tab.Sprites: return d.sprites.Length; default: return d.sounds.Length; }
+            switch (t) { case Tab.Entities: return d.entities.Count(e => e.isEntity); case Tab.Objects: return d.entities.Count(e => !e.isEntity); case Tab.Sprites: return d.sprites.Length; case Tab.Sounds: return d.sounds.Length; default: return d.prefabs.Length; }
         }
 
         private bool Match(string name) => string.IsNullOrEmpty(filter) || (name ?? "").IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
@@ -102,10 +136,9 @@ namespace Pepeyo.Modding.UI
                 if (!sel) continue;
                 Line(l, "Position:  " + AssetCatalog.Format(e.x) + ", " + AssetCatalog.Format(e.y) + ", " + AssetCatalog.Format(e.z), null, false, 1);
                 Line(l, "Components:  " + string.Join(", ", e.components), null, false, 1);
-                Line(l, "Properties you can change (" + e.properties.Length + "):", null, true, 1);
-                foreach (var p in e.properties)
-                    Line(l, p.key + "  [" + p.type + (p.min > -1e8f || p.max < 1e8f ? ", " + AssetCatalog.Format(p.min) + " to " + AssetCatalog.Format(p.max) : "") + "]  now = " + p.value, null, false, 2);
-                if (e.properties.Length == 0) Line(l, "(none exposed yet)", null, false, 2);
+                Line(l, "Properties you can change (" + LogicSchema.PropertiesOf(e.id).Count + "):", null, true, 1);
+                foreach (var p in LogicSchema.PropertiesOf(e.id))
+                    Line(l, p.Key + "  [" + p.Type + (p.Limited ? ", " + AssetCatalog.Format(p.Min) + " to " + AssetCatalog.Format(p.Max) : "") + "]" + (string.IsNullOrEmpty(p.Value) ? "" : "  now = " + p.Value), null, false, 2);
                 Line(l, "Sprites used (" + e.sprites.Length + "):  " + string.Join(", ", e.sprites.Take(6)) + (e.sprites.Length > 6 ? ", ..." : ""), null, false, 1);
                 if (AssetCatalog.HasPreviews) ThumbStrip(l, e.sprites.Take(10));
                 Line(l, "Sounds used (" + e.sounds.Length + "):  " + string.Join(", ", e.sounds.Take(6)) + (e.sounds.Length > 6 ? ", ..." : ""), null, false, 1);
@@ -138,6 +171,8 @@ namespace Pepeyo.Modding.UI
                         if (png == null) { Say("Could not export."); return; }
                         WebFileSystem.Download(sp.name + ".png", png); Say("Exported " + sp.name + ".png");
                     }, true, 1);
+                if (AssetCatalog.HasPreviews)
+                    Line(l, "+ USE IN A MOD  (replace this sprite)", () => UseInMod(true, sp.name, SpriteExport.ToPng(AssetCatalog.SpriteAt(idx))), true, 1);
             }
             Pager(l, all.Count, pages);
         }
@@ -168,6 +203,13 @@ namespace Pepeyo.Modding.UI
                 {
                     Line(l, "+ PLAY", () => { var c = AssetCatalog.SoundAt(idx); if (c != null) { preview.Stop(); preview.PlayOneShot(c); } }, true, 1);
                     Line(l, "+ STOP", () => preview.Stop(), true, 1);
+                    Line(l, "+ EXPORT AS WAV", () =>
+                    {
+                        var wav = WavTools.FromClip(AssetCatalog.SoundAt(idx));
+                        if (wav == null) { Say("Could not export (streamed clip)."); return; }
+                        WebFileSystem.Download(s.name + ".wav", wav); Say("Exported " + s.name + ".wav");
+                    }, true, 1);
+                    Line(l, "+ USE IN A MOD  (replace this sound)", () => UseInMod(false, s.name, WavTools.FromClip(AssetCatalog.SoundAt(idx))), true, 1);
                 }
             }
         }

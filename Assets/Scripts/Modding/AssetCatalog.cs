@@ -106,6 +106,16 @@ namespace Pepeyo.Modding
             return -1;
         }
 
+        public static int IndexOfSound(string name)
+        {
+            Ensure(); if (data == null || string.IsNullOrEmpty(name)) return -1;
+            for (int i = 0; i < data.sounds.Length; i++) if (data.sounds[i].name == name) return i;
+            return -1;
+        }
+
+        public static bool HasSprite(string name) => IndexOfSprite(name) >= 0;
+        public static bool HasSound(string name) => IndexOfSound(name) >= 0;
+
         public static string Format(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
     }
 }

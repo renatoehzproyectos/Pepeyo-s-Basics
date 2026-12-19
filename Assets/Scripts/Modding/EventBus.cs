@@ -94,5 +94,8 @@ namespace Pepeyo.Modding
         public const string ExitReached = "game.exit_reached";
         public const string GameOver = "game.over";
         public const string PropertyChanged = "property.changed";     // Args["key"], Args["value"]
+        public const string ItemCollected = "item.collected";         // Args["item"] = item id
+        public const string DoorOpened = "door.opened";               // EntityId = the door
+        public const string Timer = "game.timer";                     // every 5 s of play (published by the mod runtime)
     }
 }

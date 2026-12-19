@@ -1,0 +1,57 @@
+# Pepeyo's Basics – Guía de mods (versión final, formato 2)
+
+Un mod es un `.zip` con `mod.json` en la raíz y archivos **.png** y **.wav**. Los mods nunca ejecutan código: solo datos.
+Los mods del formato 1 siguen funcionando sin cambios.
+
+## Cómo está organizado el menú
+
+**Mod Manager** (menú principal)
+- Lista de mods con filtro ALL / ENABLED / DISABLED, `(!)` si el mod tiene errores.
+- Detalles: contenido, orden de carga, tamaño, EDIT IN THE CREATOR, CHECK FOR PROBLEMS, MAKE A COPY, MOVE UP/DOWN (el mod que carga después gana), ON/OFF, Export, Delete.
+- Import (.zip), Creator, LIBRARY (Asset Library).
+
+**Mod Creator** – barra de categorías + subcategorías
+| Categoría | Subcategorías | Qué hace |
+|---|---|---|
+| INFO | Details, Dependencies | nombre, versión, autor, descripción; mods requeridos |
+| ASSETS | Sprites, Sounds, Library | reemplazar cualquier sprite o sonido (importar PNG/WAV o partir de uno del juego) |
+| CHARACTERS | Copies, Tuning | copias de personajes con sus propios sprites/sonidos/propiedades; cambiar propiedades de personajes y del jugador |
+| WORLD | Map, Objects | Map Editor sobre la escuela real; propiedades de puertas, cuadernos, etc. |
+| LOGIC | Rules, Guide | reglas WHEN / IF / THEN con listas buscables; guía de todos los bloques |
+| FINISH | Check, Share | revisión de problemas y limpieza; exportar .zip, copiar, activar, borrar |
+
+**Asset Library**: pestañas Entities, Objects, Sprites, Sounds, Prefabs. Un sprite o sonido se puede exportar (PNG/WAV) o enviar directo a un mod con *USE IN A MOD*.
+
+## mod.json (formato 2)
+```json
+{
+  "formatVersion": 2, "id": "mi_mod", "name": "...", "version": "1.0.0", "author": "...", "description": "...",
+  "dependencies": ["otro_mod"],
+  "spriteOverrides":   [ { "target": "Baldi_Slap0000", "file": "sprites/Baldi_Slap0000.png" } ],
+  "soundOverrides":    [ { "target": "BAL_Slap",       "file": "sounds/BAL_Slap.wav" } ],
+  "propertyOverrides": [ { "entity": "Player", "key": "PlayerScript.maxStamina", "value": "200" } ],
+  "entities": [ { "id": "BaldiCopy", "baseEntity": "Baldi", "spriteOverrides": [], "soundOverrides": [], "propertyOverrides": [] } ],
+  "logic": [ { "id": "rule_1", "name": "...", "enabled": true, "once": false, "on": "game.start", "onEntity": "", "conditions": [], "actions": [] } ],
+  "mapPatches": []
+}
+```
+`target` es el nombre original del sprite/clip (míralo en la Asset Library). Los reemplazos de sprites conservan el tamaño en pantalla y las animaciones.
+
+## Novedades de la versión final
+- **Sonidos**: `soundOverrides` global y por copia. Solo `.wav` (PCM 8/16/24/32 bit o float, mono/estéreo, 8–48 kHz, máx. 90 s).
+- **Importar archivos desde el dispositivo** (PNG/WAV) dentro del Creator, o partir de un asset del juego (se copia el original para editarlo).
+- **Propiedades de todo**: jugador (`Player`: velocidades, stamina), todos los personajes con `Speed multiplier` (los que usan NavMeshAgent), 1st Prize (velocidades), puertas y cuadernos (distancia). El catálogo ya no oculta propiedades nuevas.
+- **Eventos nuevos**: `item.collected`, `door.opened`, `game.timer` (cada 5 s).
+- **Condiciones nuevas**: `has_item`, `seconds_at_least`.
+- **Acciones nuevas**: `show_message`, `play_sound` (sonido del juego o .wav del mod, 2D o en una posición), `give_item`, `collect_notebook`, `lock_door`, `unlock_door`.
+- **Orden de carga** editable y detección de conflictos; **Check** con avisos (nombres que no existen, proporciones distintas, archivos sin uso).
+- Mods: duplicar, límites ampliados (zip 24 MB, 400 archivos, 6 MB por archivo).
+
+## Límites de seguridad
+Zip 24 MB · 400 archivos · 64 MB descomprimido · 6 MB por archivo · PNG ≤ 1024 px · solo `.json .png .wav` · sin rutas `..` · 128 reglas · 64 copias de personajes · 16 spawns simultáneos.
+
+## Ejemplos (`SampleMods/`)
+`blue_shirt_baldi`, `fast_baldi`, `double_trouble`, **`beep_slap`** (sonido), **`starter_pack`** (mensajes, ítem, sonido, stamina del jugador).
+
+## Catálogo de assets
+`Assets/Resources/catalog.json` (+ `AssetLibraryData.asset`) lo genera el workflow **export-catalog** (Actions > Run workflow) o el menú Unity *Pepeyo > Modding > Export Asset Catalog (with previews)*. Hay que volver a generarlo cuando se añadan sprites, sonidos o personajes al juego.

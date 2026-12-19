@@ -1,4 +1,5 @@
 ﻿using UnityEngine;
+using Pepeyo.Modding;
 
 public class NotebookScript : MonoBehaviour
 {
@@ -41,6 +42,7 @@ public class NotebookScript : MonoBehaviour
 			}
 		}
 	}
+	[Expose("Pickup distance", Min = 0f, Max = 100f, Group = "Notebook")]
 	public float openingDistance;
 	public GameControllerScript gc;
 	public BaldiScript bsc;

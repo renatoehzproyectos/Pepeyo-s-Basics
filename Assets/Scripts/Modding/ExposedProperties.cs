@@ -53,16 +53,35 @@ namespace Pepeyo.Modding
         {
             var result = new List<PropertyInfoEntry>();
             foreach (var c in go.GetComponents<MonoBehaviour>())
-            {
-                if (c == null) continue;
-                foreach (var m in MembersOf(c.GetType()))
-                    result.Add(new PropertyInfoEntry
-                    {
-                        Key = m.Key, Label = m.Attr.Label ?? m.Info.Name, Group = m.Attr.Group ?? c.GetType().Name,
-                        Type = m.Type, Min = m.Attr.Min, Max = m.Attr.Max, HostEditableInGame = m.Attr.HostEditableInGame
-                    });
-            }
+                if (c != null) AddType(result, c.GetType());
             return result;
+        }
+
+        /// <summary>
+        /// Exposed properties of the script that drives an entity kind ("Baldi" -> BaldiScript), without needing an instance.
+        /// The Studio uses it so a stale catalog.json never hides properties added later.
+        /// </summary>
+        public static List<PropertyInfoEntry> ListForKind(string kind)
+        {
+            var result = new List<PropertyInfoEntry>();
+            if (string.IsNullOrEmpty(kind)) return result;
+            try
+            {
+                var t = typeof(ExposedProperties).Assembly.GetType(kind + "Script");
+                if (t != null) AddType(result, t);
+            }
+            catch (Exception e) { Debug.LogWarning("[Modding] " + e.Message); }
+            return result;
+        }
+
+        private static void AddType(List<PropertyInfoEntry> result, Type type)
+        {
+            foreach (var m in MembersOf(type))
+                result.Add(new PropertyInfoEntry
+                {
+                    Key = m.Key, Label = m.Attr.Label ?? m.Info.Name, Group = m.Attr.Group ?? type.Name,
+                    Type = m.Type, Min = m.Attr.Min, Max = m.Attr.Max, HostEditableInGame = m.Attr.HostEditableInGame
+                });
         }
 
         public static bool TryGet(GameObject go, string key, out object value)

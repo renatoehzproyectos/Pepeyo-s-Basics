@@ -337,6 +337,7 @@ public class GameControllerScript : MonoBehaviour
 			itemSlot[itemSelected].texture = itemTextures[item_ID];
 		}
 		UpdateItemName();
+		EventBus.Publish(new GameEvent(GameEvents.ItemCollected, args: new System.Collections.Generic.Dictionary<string, object> { { "item", item_ID } }));
 	}
 	private void UseItem()
 	{

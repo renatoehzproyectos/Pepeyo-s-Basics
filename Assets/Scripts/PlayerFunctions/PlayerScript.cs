@@ -2,6 +2,7 @@
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.UI;
+using Pepeyo.Modding;
 
 public class PlayerScript : MonoBehaviour
 {
@@ -251,10 +252,15 @@ public class PlayerScript : MonoBehaviour
 	private bool sensitivityActive;
 	private float sensitivity;
 	public float mouseSensitivity;
+	[Expose("Walk speed", Min = 0f, Max = 500f, Group = "Player")]
 	public float walkSpeed;
+	[Expose("Run speed", Min = 0f, Max = 500f, Group = "Player")]
 	public float runSpeed;
+	[Expose("Slow speed", Min = 0f, Max = 500f, Group = "Player")]
 	public float slowSpeed;
+	[Expose("Max stamina", Min = 1f, Max = 10000f, Group = "Player")]
 	public float maxStamina;
+	[Expose("Stamina rate", Min = 0f, Max = 1000f, Group = "Player")]
 	public float staminaRate;
 	public float guilt;
 	public float initGuilt;

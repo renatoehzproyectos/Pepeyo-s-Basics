@@ -1,5 +1,6 @@
 ﻿using UnityEngine;
 using UnityEngine.AI;
+using Pepeyo.Modding;
 
 public class FirstPrizeScript : MonoBehaviour
 {
@@ -127,12 +128,16 @@ public class FirstPrizeScript : MonoBehaviour
 		crazyTime = 15f;
 	}
 	public float debug;
+	[Expose("Turn speed", Min = 0f, Max = 2000f, Group = "1st Prize")]
 	public float turnSpeed;
 	public float str;
 	public float angleDiff;
+	[Expose("Normal speed", Min = 0f, Max = 500f, Group = "1st Prize")]
 	public float normSpeed;
+	[Expose("Run speed", Min = 0f, Max = 500f, Group = "1st Prize")]
 	public float runSpeed;
 	public float currentSpeed;
+	[Expose("Acceleration", Min = 0f, Max = 500f, Group = "1st Prize")]
 	public float acceleration;
 	public float speed;
 	public float autoBrakeCool;

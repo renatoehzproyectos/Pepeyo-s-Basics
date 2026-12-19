@@ -23,14 +23,15 @@ namespace Pepeyo.Modding
     public static class ModStore
     {
         // ---- security limits (every zip is untrusted) ----
-        public const int MaxZipBytes = 8 * 1024 * 1024;
-        public const int MaxEntries = 200;
-        public const long MaxTotalBytes = 32L * 1024 * 1024;
-        public const int MaxFileBytes = 4 * 1024 * 1024;
+        public const int MaxZipBytes = 24 * 1024 * 1024;
+        public const int MaxEntries = 400;
+        public const long MaxTotalBytes = 64L * 1024 * 1024;
+        public const int MaxFileBytes = 6 * 1024 * 1024;
         public const int MaxTextureSide = 1024;
-        private static readonly string[] AllowedExt = { ".json", ".png" };
+        private static readonly string[] AllowedExt = { ".json", ".png", ".wav" };
         private static readonly Regex IdRegex = new Regex("^[a-z0-9_-]{3,40}$");
         private const string EnabledKey = "Pepeyo.Mods.Enabled";
+        private const string OrderKey = "Pepeyo.Mods.Order";
 
         public static event Action Changed;
 
@@ -50,8 +51,30 @@ namespace Pepeyo.Modding
                 if (m == null) continue;
                 result.Add(new InstalledMod { Manifest = m, Folder = dir, Enabled = enabled.Contains(m.id) });
             }
-            result.Sort((a, b) => string.Compare(a.Manifest.name, b.Manifest.name, StringComparison.OrdinalIgnoreCase));
+            var order = OrderList();
+            result.Sort((a, b) =>
+            {
+                int ia = order.IndexOf(a.Manifest.id), ib = order.IndexOf(b.Manifest.id);
+                if (ia >= 0 && ib >= 0) return ia.CompareTo(ib);
+                if (ia >= 0) return -1; if (ib >= 0) return 1;
+                return string.Compare(a.Manifest.name, b.Manifest.name, StringComparison.OrdinalIgnoreCase);
+            });
             return result;
+        }
+
+        // ------------------------------------------------------------ load order (later mods win when two change the same thing)
+        private static List<string> OrderList() => new List<string>(PlayerPrefs.GetString(OrderKey, "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries));
+
+        /// <summary>Moves a mod up (-1) or down (+1) in the load order. Returns the new position (0-based).</summary>
+        public static int Move(string id, int delta)
+        {
+            var all = List().Select(m => m.Manifest.id).ToList();
+            int i = all.IndexOf(id); if (i < 0) return -1;
+            int j = Mathf.Clamp(i + delta, 0, all.Count - 1);
+            all.RemoveAt(i); all.Insert(j, id);
+            PlayerPrefs.SetString(OrderKey, string.Join(",", all)); PlayerPrefs.Save();
+            Changed?.Invoke();
+            return j;
         }
 
         public static ModManifest ReadManifest(string dir)
@@ -140,7 +163,7 @@ namespace Pepeyo.Modding
                     return "Unsafe path in zip: " + n;
                 if (string.IsNullOrEmpty(e.Name)) continue;
                 var ext = Path.GetExtension(e.Name).ToLowerInvariant();
-                if (Array.IndexOf(AllowedExt, ext) < 0) return "File type not allowed: " + n + " (only .json and .png).";
+                if (Array.IndexOf(AllowedExt, ext) < 0) return "File type not allowed: " + n + " (only .json, .png and .wav).";
                 if (e.Length > MaxFileBytes) return "File too big: " + n;
                 total += e.Length;
                 if (total > MaxTotalBytes) return "Mod is too big when unpacked.";
@@ -151,6 +174,13 @@ namespace Pepeyo.Modding
                     if (side == null) return "Corrupt PNG: " + n;
                     if (side.Value.x > MaxTextureSide || side.Value.y > MaxTextureSide) return "Texture larger than " + MaxTextureSide + "px: " + n;
                 }
+                if (ext == ".wav")
+                {
+                    byte[] head;
+                    using (var s = e.Open()) using (var ms = new MemoryStream()) { s.CopyTo(ms); head = ms.ToArray(); }
+                    var wavErr = WavTools.Check(head);
+                    if (wavErr != null) return n + ": " + wavErr;
+                }
             }
             if (manifestEntry == null) return "mod.json not found at the root of the zip.";
             try
@@ -160,8 +190,6 @@ namespace Pepeyo.Modding
             catch { return "mod.json is not valid JSON."; }
             if (manifest == null || !IdRegex.IsMatch(manifest.id ?? "")) return "mod.json: 'id' must be 3-40 chars of a-z 0-9 _ -";
             if (string.IsNullOrWhiteSpace(manifest.name)) manifest.name = manifest.id;
-            foreach (var s in manifest.spriteOverrides ?? new SpriteOverride[0])
-                if (string.IsNullOrEmpty(s.target) || string.IsNullOrEmpty(s.file) || zip.GetEntry(s.file) == null) return "spriteOverrides: missing file " + s?.file;
             var zipRef = zip;
             var err = ModValidator.Check(manifest, f => zipRef.GetEntry(f) != null);
             if (err != null) return err;
@@ -241,7 +269,7 @@ namespace Pepeyo.Modding
         public static ModResult CreateEntityTemplate(CatalogEntity ent)
         {
             if (ent == null || !ent.isEntity) return ModResult.Fail("Only characters can be duplicated.");
-            if (!AssetCatalog.HasPreviews) return ModResult.Fail("Export the catalog 'with previews' in Unity first.");
+            if (!AssetCatalog.HasPreviews) return ModResult.Fail("The catalog has no previews. Run the export-catalog workflow (or Export Asset Catalog with previews in Unity) and build again.");
             var slug = new string(ent.id.ToLowerInvariant().Where(ch => char.IsLetterOrDigit(ch) && ch < 128).ToArray());
             if (slug.Length > 28) slug = slug.Substring(0, 28);
             if (slug.Length < 2) slug += "xx";
@@ -261,12 +289,181 @@ namespace Pepeyo.Modding
                 File.WriteAllBytes(Path.Combine(dir, rel), png);
                 overrides.Add(new SpriteOverride { target = name, file = rel });
             }
-            if (overrides.Count == 0) { Delete(id); return ModResult.Fail("This entity has no sprites in the catalog."); }
+            var soundOverrides = new List<SoundOverride>(); var usedSounds = new HashSet<string>();
+            foreach (var name in ent.sounds ?? new string[0])
+            {
+                var safe = SafeName(name); if (!usedSounds.Add(safe)) continue;
+                var wav = WavTools.FromClip(AssetCatalog.SoundAt(AssetCatalog.IndexOfSound(name)));
+                if (wav == null || wav.Length > MaxFileBytes) continue;
+                Directory.CreateDirectory(Path.Combine(dir, "sounds"));
+                var srel = "sounds/" + safe + ".wav";
+                File.WriteAllBytes(Path.Combine(dir, srel), wav);
+                soundOverrides.Add(new SoundOverride { target = name, file = srel });
+            }
+            if (overrides.Count == 0 && soundOverrides.Count == 0) { Delete(id); return ModResult.Fail("This entity has no sprites or sounds in the catalog."); }
             var m = ReadManifest(dir);
-            m.description = "Original sprites of " + ent.id + ". Edit the PNGs (keep names and sizes), then enable the mod.";
-            m.entities = new[] { new EntityDef { id = ent.id + "Copy", baseEntity = ent.id, spriteOverrides = overrides.ToArray() } };
+            m.description = "Original sprites and sounds of " + ent.id + ". Edit the PNG/WAV files (keep names and sizes), then enable the mod.";
+            m.entities = new[] { new EntityDef { id = ent.id + "Copy", baseEntity = ent.id, spriteOverrides = overrides.ToArray(), soundOverrides = soundOverrides.ToArray() } };
             var saved = Save(m);
-            return saved.Ok ? ModResult.Success(id, "Created " + id + " with " + overrides.Count + " sprites.") : saved;
+            return saved.Ok ? ModResult.Success(id, "Created " + id + " with " + overrides.Count + " sprites and " + soundOverrides.Count + " sounds.") : saved;
+        }
+
+        // ------------------------------------------------------------ assets (import / copy from the game)
+        public static string SafeName(string s)
+        {
+            var r = Regex.Replace(s ?? "", "[^A-Za-z0-9_-]", "_").Trim('_');
+            if (r.Length == 0) r = "asset";
+            return r.Length > 60 ? r.Substring(0, 60) : r;
+        }
+
+        /// <summary>Checks PNG bytes (signature, size limits). Returns null when fine.</summary>
+        public static string CheckPng(byte[] b)
+        {
+            if (b == null || b.Length < 24) return "Not a PNG.";
+            if (b[0] != 0x89 || b[1] != 0x50 || b[2] != 0x4E || b[3] != 0x47) return "Not a PNG file.";
+            int w = (b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19], h = (b[20] << 24) | (b[21] << 16) | (b[22] << 8) | b[23];
+            if (w < 1 || h < 1) return "Corrupt PNG.";
+            if (w > MaxTextureSide || h > MaxTextureSide) return "Image is " + w + "x" + h + "; the maximum is " + MaxTextureSide + "x" + MaxTextureSide + ".";
+            if (b.Length > MaxFileBytes) return "File too big (max " + MaxFileBytes / 1024 / 1024 + " MB).";
+            return null;
+        }
+
+        public static Vector2Int? PngSize(byte[] b)
+        {
+            if (CheckPng(b) != null) return null;
+            return new Vector2Int((b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19], (b[20] << 24) | (b[21] << 16) | (b[22] << 8) | b[23]);
+        }
+
+        /// <summary>
+        /// Stores a PNG or WAV in the mod and registers it as a replacement for <paramref name="target"/>
+        /// (a sprite or clip name of the game). entityId = null replaces it everywhere, otherwise only for that copy.
+        /// </summary>
+        public static ModResult AddAsset(ModManifest m, bool sprite, string target, byte[] bytes, string entityId = null)
+        {
+            if (m == null) return ModResult.Fail("No mod.");
+            if (string.IsNullOrWhiteSpace(target)) return ModResult.Fail("Type the name of the game " + (sprite ? "sprite" : "sound") + " to replace.");
+            target = target.Trim();
+            var err = sprite ? CheckPng(bytes) : (bytes != null && bytes.Length > MaxFileBytes ? "File too big (max " + MaxFileBytes / 1024 / 1024 + " MB)." : WavTools.Check(bytes));
+            if (err != null) return ModResult.Fail(err);
+            var dir = Path.Combine(Root, m.id);
+            if (!Directory.Exists(dir)) return ModResult.Fail("Mod not found.");
+            var rel = (sprite ? "sprites/" : "sounds/") + (entityId != null ? SafeName(entityId) + "__" : "") + SafeName(target) + (sprite ? ".png" : ".wav");
+            Directory.CreateDirectory(Path.Combine(dir, sprite ? "sprites" : "sounds"));
+            File.WriteAllBytes(Path.Combine(dir, rel), bytes);
+
+            if (sprite)
+            {
+                var list = ListFor(entityId, m, d => d.spriteOverrides, m.spriteOverrides, out var def);
+                list.RemoveAll(x => x.target == target); list.Add(new SpriteOverride { target = target, file = rel });
+                if (def != null) def.spriteOverrides = list.ToArray(); else m.spriteOverrides = list.ToArray();
+            }
+            else
+            {
+                var list = ListFor(entityId, m, d => d.soundOverrides, m.soundOverrides, out var def);
+                list.RemoveAll(x => x.target == target); list.Add(new SoundOverride { target = target, file = rel });
+                if (def != null) def.soundOverrides = list.ToArray(); else m.soundOverrides = list.ToArray();
+            }
+            var saved = Save(m);
+            return saved.Ok ? ModResult.Success(m.id, "Added " + rel) : saved;
+        }
+
+        private static List<T> ListFor<T>(string entityId, ModManifest m, Func<EntityDef, T[]> pick, T[] global, out EntityDef def)
+        {
+            def = entityId == null ? null : (m.entities ?? new EntityDef[0]).FirstOrDefault(e => e.id == entityId);
+            return new List<T>((def != null ? pick(def) : global) ?? new T[0]);
+        }
+
+        /// <summary>Every file in the mod that mod.json (or a play_sound action) points to.</summary>
+        public static HashSet<string> ReferencedFiles(ModManifest m)
+        {
+            var set = new HashSet<string>();
+            foreach (var s in m.spriteOverrides ?? new SpriteOverride[0]) set.Add(s.file);
+            foreach (var s in m.soundOverrides ?? new SoundOverride[0]) set.Add(s.file);
+            foreach (var e in m.entities ?? new EntityDef[0])
+            {
+                foreach (var s in e.spriteOverrides ?? new SpriteOverride[0]) set.Add(s.file);
+                foreach (var s in e.soundOverrides ?? new SoundOverride[0]) set.Add(s.file);
+            }
+            foreach (var r in m.logic ?? new LogicRule[0])
+                foreach (var a in r.actions ?? new LogicAction[0])
+                    if (a.type == LogicSchema.ActSound && !string.IsNullOrEmpty(a.value) && a.value.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)) set.Add(a.value);
+            return set;
+        }
+
+        /// <summary>Files in the mod folder that nothing uses (mod.json excluded), as relative paths.</summary>
+        public static List<string> UnusedFiles(ModManifest m)
+        {
+            var dir = Path.Combine(Root, m.id); var used = ReferencedFiles(m); var result = new List<string>();
+            if (!Directory.Exists(dir)) return result;
+            foreach (var f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories))
+            {
+                var rel = f.Substring(dir.Length + 1).Replace('\\', '/');
+                if (rel != "mod.json" && !used.Contains(rel)) result.Add(rel);
+            }
+            return result;
+        }
+
+        public static int CleanUnused(ModManifest m)
+        {
+            var dir = Path.Combine(Root, m.id); int n = 0;
+            foreach (var rel in UnusedFiles(m)) { try { File.Delete(Path.Combine(dir, rel)); n++; } catch { } }
+            if (n > 0) { WebFileSystem.Sync(); Changed?.Invoke(); }
+            return n;
+        }
+
+        public static long DiskBytes(string id)
+        {
+            var dir = Path.Combine(Root, id); long n = 0;
+            if (Directory.Exists(dir)) foreach (var f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories)) n += new FileInfo(f).Length;
+            return n;
+        }
+
+        public static byte[] ReadFile(string modId, string relative)
+        {
+            try
+            {
+                var dir = Path.GetFullPath(Path.Combine(Root, modId)) + Path.DirectorySeparatorChar;
+                var full = Path.GetFullPath(Path.Combine(dir, relative));
+                return full.StartsWith(dir, StringComparison.Ordinal) && File.Exists(full) ? File.ReadAllBytes(full) : null;
+            }
+            catch { return null; }
+        }
+
+        /// <summary>Copies the sounds a source mod replaces into this mod and returns the overrides.</summary>
+        public static SoundOverride[] CopySounds(string sourceModId, string targetModId)
+        {
+            var list = new List<SoundOverride>();
+            var srcDir = Path.Combine(Root, sourceModId); var dstDir = Path.Combine(Root, targetModId);
+            var src = ReadManifest(srcDir);
+            if (src == null || !Directory.Exists(dstDir)) return list.ToArray();
+            foreach (var so in src.soundOverrides ?? new SoundOverride[0])
+            {
+                var from = Path.Combine(srcDir, so.file); if (!File.Exists(from)) continue;
+                var rel = "sounds/" + Path.GetFileName(so.file);
+                Directory.CreateDirectory(Path.Combine(dstDir, "sounds"));
+                File.Copy(from, Path.Combine(dstDir, rel), true);
+                list.Add(new SoundOverride { target = so.target, file = rel });
+            }
+            return list.ToArray();
+        }
+
+        /// <summary>Makes an editable copy of an installed mod under a new id.</summary>
+        public static ModResult Duplicate(string id)
+        {
+            var srcDir = Path.Combine(Root, id); var src = ReadManifest(srcDir);
+            if (src == null) return ModResult.Fail("Mod not found.");
+            var slug = id.Length > 33 ? id.Substring(0, 33) : id; var newId = slug + "_copy"; int n = 2;
+            while (Directory.Exists(Path.Combine(Root, newId))) newId = slug + "_copy" + n++;
+            var dst = Path.Combine(Root, newId);
+            foreach (var f in Directory.GetFiles(srcDir, "*", SearchOption.AllDirectories))
+            {
+                var rel = f.Substring(srcDir.Length + 1); var to = Path.Combine(dst, rel);
+                Directory.CreateDirectory(Path.GetDirectoryName(to)); File.Copy(f, to, true);
+            }
+            src.id = newId; src.name = src.name + " (copy)";
+            File.WriteAllText(Path.Combine(dst, "mod.json"), JsonUtility.ToJson(src, true));
+            WebFileSystem.Sync(); Changed?.Invoke();
+            return ModResult.Success(newId, "Copied to " + newId);
         }
 
         // ------------------------------------------------------------ delete / export

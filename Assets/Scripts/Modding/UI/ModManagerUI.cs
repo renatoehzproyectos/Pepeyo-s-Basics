@@ -16,7 +16,11 @@ namespace Pepeyo.Modding.UI
         public const string ObjectName = "PepeyoModManager";
         private ModUISkin skin;
         private RectTransform listContent;
-        private Text status, detailTitle, detailBody;
+        private Text status, detailTitle, filterLabel;
+        private RectTransform detailContent;
+        private int filter;                       // 0 all, 1 enabled, 2 disabled
+        private bool showCheck;
+        private static readonly string[] FilterNames = { "ALL", "ENABLED", "DISABLED" };
         private Image toggleImage; private Button toggleBtn, exportBtn, deleteBtn;
         private GameObject detailButtons;
         private string selectedId; private bool deleteArmed;
@@ -46,7 +50,10 @@ namespace Pepeyo.Modding.UI
             Btn("Import", skin.importZip, skin.importZipSel, 0.03f, 0.72f, 0.45f, 0.90f, null, true);
             Btn("Creator", skin.modCreator, skin.modCreatorSel, 0.55f, 0.72f, 0.97f, 0.90f, () => ModCreatorUI.Open(transform), false);
 
-            Label("All of your mods", 0.04f, 0.62f, 0.48f, 0.70f, 34, TextAnchor.MiddleLeft);
+            var filterBtn = StudioKit.TextButton(transform, skin.font, "SHOW: ALL", 30, TextAnchor.MiddleLeft, 8, () => { filter = (filter + 1) % 3; showCheck = false; Refresh(); }, true);
+            Anchor((RectTransform)filterBtn.transform, 0.03f, 0.62f, 0.28f, 0.70f); filterLabel = filterBtn.GetComponentInChildren<Text>();
+            var libBtn = StudioKit.TextButton(transform, skin.font, "LIBRARY", 30, TextAnchor.MiddleCenter, 0, () => AssetLibraryUI.Open(transform), true);
+            Anchor((RectTransform)libBtn.transform, 0.29f, 0.62f, 0.48f, 0.70f);
             BuildList(0.03f, 0.13f, 0.48f, 0.62f);
             BuildDetails(0.52f, 0.13f, 0.97f, 0.70f);
 
@@ -76,9 +83,22 @@ namespace Pepeyo.Modding.UI
 
         private void BuildDetails(float x0, float y0, float x1, float y1)
         {
-            detailTitle = Label("", x0, y1 - 0.14f, x1, y1, 40, TextAnchor.MiddleLeft);
-            detailBody = Label("Select a mod, or import a .zip.", x0, y0 + 0.2f, x1, y1 - 0.14f, 28, TextAnchor.UpperLeft);
-            detailBody.horizontalOverflow = HorizontalWrapMode.Wrap;
+            detailTitle = Label("", x0, y1 - 0.12f, x1, y1, 40, TextAnchor.MiddleLeft);
+            var scroll = new GameObject("Details", typeof(RectTransform), typeof(Image), typeof(ScrollRect), typeof(RectMask2D));
+            scroll.transform.SetParent(transform, false);
+            var srt = (RectTransform)scroll.transform; Anchor(srt, x0, y0 + 0.2f, x1, y1 - 0.12f);
+            scroll.GetComponent<Image>().color = new Color(0, 0, 0, 0.03f);
+            var content = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            content.transform.SetParent(scroll.transform, false);
+            detailContent = (RectTransform)content.transform;
+            detailContent.anchorMin = new Vector2(0, 1); detailContent.anchorMax = new Vector2(1, 1); detailContent.pivot = new Vector2(0.5f, 1);
+            detailContent.offsetMin = detailContent.offsetMax = Vector2.zero;
+            var v = content.GetComponent<VerticalLayoutGroup>();
+            v.childControlHeight = true; v.childControlWidth = true; v.childForceExpandHeight = false; v.spacing = 4; v.padding = new RectOffset(8, 8, 6, 16);
+            content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var sr = scroll.GetComponent<ScrollRect>();
+            sr.content = detailContent; sr.horizontal = false; sr.movementType = ScrollRect.MovementType.Clamped; sr.scrollSensitivity = 40; sr.viewport = srt;
+
             detailButtons = new GameObject("DetailButtons", typeof(RectTransform));
             detailButtons.transform.SetParent(transform, false);
             Anchor((RectTransform)detailButtons.transform, x0, y0, x1, y0 + 0.2f);
@@ -93,9 +113,19 @@ namespace Pepeyo.Modding.UI
         public void Refresh()
         {
             foreach (Transform c in listContent) Destroy(c.gameObject);
+            if (filterLabel != null) filterLabel.text = "SHOW: " + FilterNames[filter];
             var mods = ModStore.List();
-            if (mods.Count == 0) AddRow(null, "(no mods installed)");
-            foreach (var m in mods) AddRow(m, (m.Enabled ? "[ON]  " : "[OFF] ") + m.Manifest.name + "  v" + m.Manifest.version);
+            var shown = mods.FindAll(m => filter == 0 || (filter == 1) == m.Enabled);
+            int pos = 0;
+            if (mods.Count == 0) AddRow(null, "(no mods installed - tap Import or Creator)");
+            else if (shown.Count == 0) AddRow(null, "(no " + FilterNames[filter].ToLower() + " mods)");
+            foreach (var m in shown)
+            {
+                pos++;
+                var issues = ModCheck.Run(m, mods);
+                bool bad = issues.Exists(i => i.Level == IssueLevel.Error);
+                AddRow(m, (m.Enabled ? "[ON]  " : "[OFF] ") + m.Manifest.name + "  v" + m.Manifest.version + (bad ? "  (!)" : ""));
+            }
             if (selectedId != null && !mods.Exists(m => m.Manifest.id == selectedId)) selectedId = null;
             ShowDetails(mods.Find(m => m.Manifest.id == selectedId), mods);
         }
@@ -109,19 +139,51 @@ namespace Pepeyo.Modding.UI
             bool sel = mod != null && mod.Manifest.id == selectedId;
             t.text = (sel ? "> " : "   ") + text; t.fontStyle = sel ? FontStyle.Bold : FontStyle.Normal;
             var b = go.GetComponent<Button>(); b.transition = Selectable.Transition.None; b.targetGraphic = t;
-            if (mod != null) { var id = mod.Manifest.id; b.onClick.AddListener(() => { selectedId = id; deleteArmed = false; Refresh(); }); }
+            if (mod != null) { var id = mod.Manifest.id; b.onClick.AddListener(() => { selectedId = id; deleteArmed = false; showCheck = false; Refresh(); }); }
+        }
+
+        private void DText(string text, bool bold = false)
+        {
+            var t = StudioKit.MakeText(detailContent, skin.font, text, 26, TextAnchor.UpperLeft, bold);
+            var le = t.gameObject.AddComponent<LayoutElement>();
+            t.verticalOverflow = VerticalWrapMode.Overflow; t.resizeTextForBestFit = false;
+            le.minHeight = 40; le.preferredHeight = Mathf.Max(40, 34 * Mathf.CeilToInt(text.Length / 26f));
+        }
+
+        private void DButton(string text, Action click)
+        {
+            var go = StudioKit.TextButton(detailContent, skin.font, text, 28, TextAnchor.MiddleLeft, 0, click, true);
+            var le = go.AddComponent<LayoutElement>(); le.minHeight = 48; le.preferredHeight = 48;
         }
 
         private void ShowDetails(InstalledMod mod, List<InstalledMod> all)
         {
             detailButtons.SetActive(mod != null);
-            if (mod == null) { detailTitle.text = ""; detailBody.text = "Select a mod, or import a .zip."; return; }
+            foreach (Transform c in detailContent) Destroy(c.gameObject);
+            if (mod == null) { detailTitle.text = ""; DText("Select a mod on the left, or import a .zip. Use Creator to make your own."); return; }
             var m = mod.Manifest;
             detailTitle.text = m.name;
-            var missing = ModStore.MissingDependencies(mod, all);
-            detailBody.text = "Version " + m.version + (string.IsNullOrEmpty(m.author) ? "" : "  by " + m.author) + "\n\n" + m.description
-                + "\n\nSprites: " + (m.spriteOverrides?.Length ?? 0) + "   Properties: " + (m.propertyOverrides?.Length ?? 0)
-                + (missing.Count > 0 ? "\n\nMissing: " + string.Join(", ", missing) : "");
+            if (showCheck)
+            {
+                DText("Check of " + m.name, true);
+                foreach (var i in ModCheck.Run(mod, all)) DText(i.Tag + i.Text);
+                DButton("< BACK TO DETAILS", () => { showCheck = false; Refresh(); });
+            }
+            else
+            {
+                var missing = ModStore.MissingDependencies(mod, all);
+                var pos = all.FindIndex(x => x.Manifest.id == m.id) + 1;
+                DText("Version " + m.version + (string.IsNullOrEmpty(m.author) ? "" : "  by " + m.author));
+                if (!string.IsNullOrEmpty(m.description)) DText(m.description);
+                DText("Contains: " + ModCheck.Summary(m));
+                DText("Load order: " + pos + " of " + all.Count + "  (later mods win)   Size: " + (ModStore.DiskBytes(m.id) / 1024) + " KB");
+                if (missing.Count > 0) DText("Missing mods: " + string.Join(", ", missing.ToArray()), true);
+                DButton("EDIT IN THE CREATOR", () => ModCreatorUI.Open(transform, m.id));
+                DButton("CHECK FOR PROBLEMS", () => { showCheck = true; Refresh(); });
+                DButton("MAKE A COPY", () => { var r = ModStore.Duplicate(m.id); Say(r.Message); if (r.Ok) { selectedId = r.ModId; Refresh(); } });
+                DButton("MOVE UP IN LOAD ORDER", () => { ModStore.Move(m.id, -1); Refresh(); });
+                DButton("MOVE DOWN IN LOAD ORDER", () => { ModStore.Move(m.id, 1); Refresh(); });
+            }
             SetSprites(toggleBtn, mod.Enabled ? skin.on : skin.off, mod.Enabled ? skin.onSel : skin.offSel);
         }
 

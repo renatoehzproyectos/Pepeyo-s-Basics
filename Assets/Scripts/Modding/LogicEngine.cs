@@ -13,7 +13,7 @@ namespace Pepeyo.Modding
     /// </summary>
     public class LogicEngine
     {
-        private class Rule { public ModManifest Mod; public LogicRule Def; public int Runs; public bool Done; }
+        private class Rule { public ModManifest Mod; public string Folder; public LogicRule Def; public int Runs; public bool Done; }
         private struct Pending { public Rule Rule; public GameEvent Event; }
 
         public const int MaxSpawnedEntities = 16, MaxRunsPerRule = 64, MaxPendingPerFrame = 64;
@@ -24,6 +24,9 @@ namespace Pepeyo.Modding
         private readonly Dictionary<string, ModManifest> defOwner = new Dictionary<string, ModManifest>();
         private readonly List<GameObject> spawned = new List<GameObject>();
         private int notebooks;
+        private GameControllerScript gc;            // null outside the school (menus, map editor)
+        private float gameStartTime, timerAcc;
+        public const float TimerSeconds = 5f;
         private GameObject holder;       // inactive parent so clones don't enable before they are configured
 
         public int Notebooks => notebooks;
@@ -37,7 +40,7 @@ namespace Pepeyo.Modding
             {
                 foreach (var e in mod.Manifest.entities ?? new EntityDef[0]) { defs[e.id] = e; defOwner[e.id] = mod.Manifest; }
                 foreach (var r in mod.Manifest.logic ?? new LogicRule[0])
-                    if (r.enabled) rules.Add(new Rule { Mod = mod.Manifest, Def = r });
+                    if (r.enabled) rules.Add(new Rule { Mod = mod.Manifest, Folder = mod.Folder, Def = r });
             }
         }
 
@@ -45,6 +48,8 @@ namespace Pepeyo.Modding
         public void ResetGameState()
         {
             notebooks = 0; spawned.Clear();
+            gc = UnityEngine.Object.FindFirstObjectByType<GameControllerScript>();
+            gameStartTime = Time.time; timerAcc = 0f;
             foreach (var r in rules) { r.Runs = 0; r.Done = false; }
         }
 
@@ -63,6 +68,11 @@ namespace Pepeyo.Modding
         /// <summary>Runs queued rules. Call once per frame.</summary>
         public void Tick()
         {
+            if (gc != null && Time.timeScale > 0f)
+            {
+                timerAcc += Time.deltaTime;
+                if (timerAcc >= TimerSeconds) { timerAcc -= TimerSeconds; EventBus.Publish(GameEvents.Timer); }
+            }
             int budget = MaxPendingPerFrame;
             while (queue.Count > 0 && budget-- > 0)
             {
@@ -98,6 +108,10 @@ namespace Pepeyo.Modding
                         if (ent == null || !ExposedProperties.TryGet(ent.gameObject, c.key, out var cur)) return false;
                         if (!Compare(cur, c.op, c.value)) return false; break;
                     }
+                    case LogicSchema.CondItem:
+                        if (gc == null || Array.IndexOf(gc.item, (int)Num(c.value)) < 0) return false; break;
+                    case LogicSchema.CondSeconds:
+                        if (gc == null || Time.time - gameStartTime < Num(c.value)) return false; break;
                     default: return false;
                 }
             }
@@ -139,8 +153,39 @@ namespace Pepeyo.Modding
                     if (ent != null && IsMine(ent.gameObject)) { spawned.Remove(ent.gameObject); UnityEngine.Object.Destroy(ent.gameObject); }
                     break;
                 }
+                case LogicSchema.ActMessage: ModOverlay.Show(a.value, a.amount); break;
+                case LogicSchema.ActSound: PlaySound(r, a, e); break;
+                case LogicSchema.ActItem:
+                    if (gc != null && int.TryParse(a.value, out var item) && item > 0 && item < LogicSchema.Items.Length) gc.CollectItem(item);
+                    break;
+                case LogicSchema.ActNotebook:
+                    if (gc != null) for (int i = 0, n = Mathf.Clamp(Mathf.RoundToInt(a.amount <= 0f ? 1f : a.amount), 1, 10); i < n; i++) gc.CollectNotebook();
+                    break;
+                case LogicSchema.ActLock:
+                case LogicSchema.ActUnlock:
+                {
+                    var ent = EntityId.Find(ResolveTarget(a.entity, e));
+                    var door = ent != null ? ent.GetComponent<DoorScript>() : null;
+                    if (door == null) break;
+                    if (a.type == LogicSchema.ActLock) door.LockDoor(a.amount > 0f ? a.amount : 15f); else door.UnlockDoor();
+                    break;
+                }
                 case LogicSchema.ActLog: Debug.Log("[Mod " + r.Mod.id + "] " + a.value); break;
             }
+        }
+
+        private void PlaySound(Rule r, LogicAction a, GameEvent e)
+        {
+            AudioClip clip = null;
+            if (!string.IsNullOrEmpty(a.value))
+            {
+                if (a.value.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)) clip = ModRuntime.Instance != null ? ModRuntime.Instance.LoadModClip(r.Folder, a.value) : null;
+                else clip = AssetCatalog.SoundAt(AssetCatalog.IndexOfSound(a.value));
+            }
+            if (clip == null) { Debug.LogWarning("[Mod " + r.Mod.id + "] sound not found: " + a.value); return; }
+            float vol = a.amount > 0f ? Mathf.Clamp01(a.amount) : 1f;
+            if (TryPosition(a, e, out var pos)) AudioSource.PlayClipAtPoint(clip, pos, vol);
+            else if (ModRuntime.Instance != null) ModRuntime.Instance.Play2D(clip, vol);
         }
 
         private bool IsMine(GameObject go) => spawned.Contains(go);   // mods may only remove what mods spawned
