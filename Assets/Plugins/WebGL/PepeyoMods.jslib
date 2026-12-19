@@ -1,0 +1,47 @@
+mergeInto(LibraryManager.library, {
+  // Opens the browser file picker for a .zip and sends it to Unity as base64.
+  // Browsers only allow the picker inside a user gesture, so if there is no active gesture
+  // we arm a one-shot listener for the next click/touchend (Unity calls this on button press).
+  PepeyoMods_PickZip: function (goPtr, okPtr, errPtr, maxBytes) {
+    var go = UTF8ToString(goPtr), ok = UTF8ToString(okPtr), err = UTF8ToString(errPtr);
+    function open() {
+      var input = document.createElement("input");
+      input.type = "file"; input.accept = ".zip,application/zip"; input.style.display = "none";
+      input.onchange = function () {
+        var f = input.files && input.files[0];
+        document.body.removeChild(input);
+        if (!f) return;
+        if (f.size > maxBytes) { SendMessage(go, err, "Zip too big (max " + Math.floor(maxBytes / 1048576) + " MB)."); return; }
+        var r = new FileReader();
+        r.onload = function () {
+          var bytes = new Uint8Array(r.result), bin = "", step = 0x8000;
+          for (var i = 0; i < bytes.length; i += step) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+          SendMessage(go, ok, btoa(bin));
+        };
+        r.onerror = function () { SendMessage(go, err, "Could not read the file."); };
+        r.readAsArrayBuffer(f);
+      };
+      document.body.appendChild(input);
+      input.click();
+    }
+    var active = navigator.userActivation && navigator.userActivation.isActive;
+    if (active) { open(); return; }
+    var fired = false;
+    function once() { if (fired) return; fired = true; cleanup(); open(); }
+    function cleanup() { document.removeEventListener("click", once, true); document.removeEventListener("touchend", once, true); }
+    document.addEventListener("click", once, true);
+    document.addEventListener("touchend", once, true);
+    setTimeout(cleanup, 4000);
+  },
+  PepeyoMods_Download: function (namePtr, dataPtr, length) {
+    var name = UTF8ToString(namePtr);
+    var blob = new Blob([HEAPU8.slice(dataPtr, dataPtr + length)], { type: "application/zip" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name; a.style.display = "none";
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 1000);
+  },
+  PepeyoMods_Sync: function () {
+    try { if (typeof FS !== "undefined" && FS.syncfs) FS.syncfs(false, function () {}); } catch (e) {}
+  }
+});

@@ -15,3 +15,20 @@ Pasos en Unity: abrir `School.unity` → Assign → Validate → guardar la esce
 Los ids ya asignados nunca se cambian.
 
 Siguiente: Fase 2 – Mod Manager mínimo (menú + importar .zip + lista + activar sprites/propiedades).
+
+---
+# Fase 2 – Mod Manager mínimo
+
+Nuevo (`Assets/Scripts/Modding/`): `ModManifest`, `ModStore` (instalar/validar/listar/activar/exportar/borrar),
+`ModRuntime` (aplica sprites por nombre + propiedades al aparecer la entidad), `WebFileSystem` + `Plugins/WebGL/PepeyoMods.jslib`
+(selector de .zip, descarga, flush a IndexedDB) y `UI/` (`ModManagerUI`, `ModMenuBootstrap`, `ModUISkin`).
+Arte nuevo (misma fuente COMIC, mismo estilo y variante `_Selected`): `Texture2D/MenuTextures/ButtonTextures/Mods/`.
+`Resources/ModUISkin.asset` referencia el arte por GUID (igual que MobileUISkin).
+
+Formato (`mod.json` en la raíz del zip, solo .json y .png): id, name, version, author, description, dependencies,
+spriteOverrides[{target,file}], propertyOverrides[{entity,key,value}].
+Límites: zip 8 MB, 200 archivos, 4 MB/archivo, PNG ≤ 1024 px, sin rutas ".." ni extensiones raras.
+
+El botón se añade solo al PlayMenu de la escena MainMenu (si ya existe un botón con el texto "mod manager", lo reutiliza).
+Prueba rápida: importa `SampleMods/blue_shirt_baldi.zip` (Baldi con polera azul/pantalón verde) y `fast_baldi.zip`
+(depende del anterior), actívalos y empieza una partida.
