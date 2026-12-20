@@ -14,7 +14,7 @@ namespace Pepeyo.Modding.UI
     {
         public const string ObjectName = "PepeyoAssetLibrary";
         private enum Tab { Entities, Objects, Sprites, Sounds, Prefabs }
-        private const int PageSize = 25;
+        private const int PageSize = 30;
 
         private ModUISkin skin;
         private RectTransform tabBar, body;
@@ -23,6 +23,7 @@ namespace Pepeyo.Modding.UI
         private string filter = ""; private int page; private string selected;
         private AudioSource preview;
         private List<string> picker; private Func<string, string> pickerLabel; private Action<string> pickerDone;
+        private string lastScrollKey;
 
         public static void Open(Transform anyUnderCanvas)
         {
@@ -41,8 +42,8 @@ namespace Pepeyo.Modding.UI
         {
             var rt = (RectTransform)transform; Anchor(rt, 0, 0, 1, 1);
             GetComponent<Image>().color = Color.white;
-            tabBar = NewRect("Tabs", 0.03f, 0.92f, 0.97f, 0.995f);
-            body = NewRect("Body", 0.03f, 0.13f, 0.97f, 0.915f);
+            tabBar = NewRect("Tabs", 0.03f, 0.82f, 0.97f, 0.995f);
+            body = NewRect("Body", 0.03f, 0.13f, 0.97f, 0.815f);
             status = StudioKit.MakeText(transform, skin.font, "", 22, TextAnchor.MiddleLeft); Anchor((RectTransform)status.transform, 0.24f, 0.01f, 0.97f, 0.12f);
             var back = new GameObject("Back", typeof(RectTransform), typeof(Image), typeof(Button));
             back.transform.SetParent(transform, false); Anchor((RectTransform)back.transform, 0.02f, 0.01f, 0.22f, 0.12f);
@@ -53,23 +54,36 @@ namespace Pepeyo.Modding.UI
         }
 
         // ====================================================================== layout
+        private static readonly string[] TabIcons = { "head", "door", "picture", "speaker", "gear" };
+
+        private GameObject T(Transform g, Sprite icon, string label, string frame, Action click, Sprite badge = null, int size = 14) =>
+            VisualKit.Tile(g, skin.font, icon, label, frame, click, badge, size);
+
+        private static Sprite SpriteByName(string n) { int i = AssetCatalog.IndexOfSprite(n); return i >= 0 ? AssetCatalog.SpriteAt(i) : null; }
+
+        private Sprite EntityIcon(CatalogEntity e)
+        {
+            if (AssetCatalog.HasPreviews && e.sprites != null) foreach (var n in e.sprites) { var sp = SpriteByName(n); if (sp != null) return sp; }
+            return VisualKit.Glyph(e.isEntity ? "head" : "door");
+        }
+
         public void Rebuild()
         {
             Clear(tabBar);
             var row = tabBar.gameObject.GetComponent<HorizontalLayoutGroup>() ?? tabBar.gameObject.AddComponent<HorizontalLayoutGroup>();
-            row.childControlWidth = row.childControlHeight = true; row.childForceExpandWidth = true; row.spacing = 4;
+            row.childControlWidth = row.childControlHeight = true; row.childForceExpandWidth = row.childForceExpandHeight = true; row.spacing = 6;
             foreach (Tab t in Enum.GetValues(typeof(Tab)))
             {
                 var tt = t; int n = Count(t);
-                StudioKit.TextButton(tabBar, skin.font, (t == tab ? "[ " : "") + t.ToString().ToUpper() + " " + n + (t == tab ? " ]" : ""), 24, TextAnchor.MiddleCenter, 0,
-                    () => { tab = tt; page = 0; selected = null; Rebuild(); }, t == tab);
+                T(tabBar, VisualKit.Glyph(TabIcons[(int)t]), t.ToString().ToUpper() + " " + n, t == tab ? "s" : "b", () => { tab = tt; page = 0; selected = null; Rebuild(); }, null, 15);
             }
             var l = NewList();
             if (picker != null)
             {
                 Heading(l, "Add it to which mod?");
-                Line(l, "CANCEL", () => { picker = null; Rebuild(); }, true);
-                foreach (var id in picker) { var i2 = id; Line(l, pickerLabel(id), () => { var done = pickerDone; picker = null; Rebuild(); done(i2); }); }
+                var pg = VisualKit.Grid(l);
+                T(pg, VisualKit.Glyph("arrow_l"), "CANCEL", "b", () => { picker = null; Rebuild(); });
+                foreach (var id in picker) { var i2 = id; T(pg, VisualKit.Glyph("folder"), Short(pickerLabel(id), 22), "n", () => { var done = pickerDone; picker = null; Rebuild(); done(i2); }); }
                 return;
             }
             if (!AssetCatalog.Loaded)
@@ -81,7 +95,6 @@ namespace Pepeyo.Modding.UI
                 return;
             }
             if (!AssetCatalog.HasPreviews) Line(l, "Metadata only: export 'with previews' to see and export images and sounds.", null);
-            Line(l, "FILTER:  " + (string.IsNullOrEmpty(filter) ? "(none)  tap to search" : filter), () => TextPrompt.Ask(skin, transform, "Search by name (empty = all):", filter, v => { filter = v.Trim(); page = 0; Rebuild(); }), true);
             switch (tab)
             {
                 case Tab.Entities: EntityList(l, true); break;
@@ -92,21 +105,26 @@ namespace Pepeyo.Modding.UI
             }
         }
 
+        private static string Short(string s, int n) => string.IsNullOrEmpty(s) ? "" : s.Length <= n ? s : ".." + s.Substring(s.Length - n);
+
+        private void SearchTile(Transform g) =>
+            T(g, VisualKit.Glyph("search"), string.IsNullOrEmpty(filter) ? "SEARCH" : filter, "b", () => TextPrompt.Ask(skin, transform, "Search by name (empty = all):", filter, v => { filter = v.Trim(); page = 0; selected = null; Rebuild(); }), null, 15);
+
         private void PrefabList(Transform l)
         {
             Line(l, "Prefabs are built into the game; mods cannot add them, but their sprites and sounds can be replaced.", null);
-            foreach (var p in AssetCatalog.Data.prefabs.Where(x => Match(x.name)))
-                Line(l, p.name + "     " + p.path, null);
+            var g = VisualKit.Grid(l); SearchTile(g);
+            foreach (var p in AssetCatalog.Data.prefabs.Where(x => Match(x.name))) T(g, VisualKit.Glyph("gear"), Short(p.name, 22), "n", null, null, 13);
         }
 
         private void UseInMod(bool sprite, string target, byte[] bytes)
         {
             var mods = ModStore.List();
-            if (mods.Count == 0) { Say("Create a mod first (Mod creator > NEW EMPTY MOD)."); return; }
+            if (mods.Count == 0) { Say("Create a mod first (Mod creator > NEW MOD)."); return; }
             if (bytes == null) { Say("Could not read that asset."); return; }
             var ids = mods.Select(x => x.Manifest.id).ToList();
             var names = mods.ToDictionary(x => x.Manifest.id, x => x.Manifest.name);
-            picker = new List<string>(ids); pickerLabel = id => names[id] + "  (" + id + ")";
+            picker = new List<string>(ids); pickerLabel = id => names[id];
             pickerDone = id =>
             {
                 var mod = ModStore.List().Find(x => x.Manifest.id == id); if (mod == null) return;
@@ -125,27 +143,49 @@ namespace Pepeyo.Modding.UI
         private bool Match(string name) => string.IsNullOrEmpty(filter) || (name ?? "").IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
         private void Say(string s) { status.text = s; }
 
+        private void PlaySound(int idx)
+        {
+            var c = AssetCatalog.SoundAt(idx); if (c == null) { Say("No preview for this sound."); return; }
+            preview.Stop(); preview.PlayOneShot(c);
+        }
+
         // ====================================================================== entities
         private void EntityList(Transform l, bool characters)
         {
-            foreach (var e in AssetCatalog.Data.entities.Where(x => x.isEntity == characters && (Match(x.id) || Match(x.kind))))
+            var g = VisualKit.Grid(l); SearchTile(g);
+            var list = AssetCatalog.Data.entities.Where(x => x.isEntity == characters && (Match(x.id) || Match(x.kind))).ToList();
+            foreach (var e in list)
             {
                 var ee = e; bool sel = selected == e.id;
-                Line(l, (sel ? "> " : "   ") + e.id + (e.kind != e.id ? "   (" + e.kind + ")" : "") + "   [" + e.scene + "]", () => { selected = sel ? null : ee.id; Rebuild(); }, sel);
-                if (!sel) continue;
-                Line(l, "Position:  " + AssetCatalog.Format(e.x) + ", " + AssetCatalog.Format(e.y) + ", " + AssetCatalog.Format(e.z), null, false, 1);
-                Line(l, "Components:  " + string.Join(", ", e.components), null, false, 1);
-                Line(l, "Properties you can change (" + LogicSchema.PropertiesOf(e.id).Count + "):", null, true, 1);
-                foreach (var p in LogicSchema.PropertiesOf(e.id))
-                    Line(l, p.Key + "  [" + p.Type + (p.Limited ? ", " + AssetCatalog.Format(p.Min) + " to " + AssetCatalog.Format(p.Max) : "") + "]" + (string.IsNullOrEmpty(p.Value) ? "" : "  now = " + p.Value), null, false, 2);
-                Line(l, "Sprites used (" + e.sprites.Length + "):  " + string.Join(", ", e.sprites.Take(6)) + (e.sprites.Length > 6 ? ", ..." : ""), null, false, 1);
-                if (AssetCatalog.HasPreviews) ThumbStrip(l, e.sprites.Take(10));
-                Line(l, "Sounds used (" + e.sounds.Length + "):  " + string.Join(", ", e.sounds.Take(6)) + (e.sounds.Length > 6 ? ", ..." : ""), null, false, 1);
-                if (characters)
-                    Line(l, "+ CREATE A MOD TEMPLATE FROM THIS CHARACTER", () =>
-                    {
-                        var r = ModStore.CreateEntityTemplate(ee); Say(r.Message);
-                    }, true, 1);
+                T(g, EntityIcon(e), Short(e.id, 18), sel ? "s" : "n", () => { selected = sel ? null : ee.id; Rebuild(); }, null, 15);
+            }
+            var cur = list.FirstOrDefault(x => x.id == selected); if (cur == null) { Line(l, "Tap one to see what it uses.", null); return; }
+            Heading(l, cur.id + (cur.kind != cur.id ? "   (" + cur.kind + ")" : ""));
+            Line(l, "Scene: " + cur.scene + "     " + LogicSchema.PropertiesOf(cur.id).Count + " properties you can change     " + cur.sprites.Length + " sprites     " + cur.sounds.Length + " sounds", null);
+            if (characters)
+            {
+                var ag = VisualKit.Grid(l);
+                T(ag, VisualKit.Glyph("plus"), "MAKE A MOD FROM IT", "b", () => { var r = ModStore.CreateEntityTemplate(cur); Say(r.Message); }, null, 14);
+            }
+            if (cur.sprites.Length > 0 && AssetCatalog.HasPreviews)
+            {
+                Heading(l, "Sprites  (tap to open it)");
+                var sg = VisualKit.Grid(l);
+                foreach (var n in cur.sprites.Distinct().Take(PageSize))
+                {
+                    var name = n;
+                    T(sg, SpriteByName(name) ?? VisualKit.Glyph("picture"), Short(name, 16), "n", () => { tab = Tab.Sprites; filter = name; page = 0; selected = "s" + AssetCatalog.IndexOfSprite(name); Rebuild(); });
+                }
+            }
+            if (cur.sounds.Length > 0)
+            {
+                Heading(l, "Sounds  (tap to listen)");
+                var dg = VisualKit.Grid(l);
+                foreach (var n in cur.sounds.Distinct().Take(PageSize))
+                {
+                    var name = n;
+                    T(dg, VisualKit.Glyph("speaker"), Short(name, 16), "n", () => { if (AssetCatalog.HasPreviews) PlaySound(AssetCatalog.IndexOfSound(name)); else Say("Metadata only: no preview."); });
+                }
             }
         }
 
@@ -155,95 +195,77 @@ namespace Pepeyo.Modding.UI
             var all = new List<int>();
             for (int i = 0; i < AssetCatalog.Data.sprites.Length; i++) if (Match(AssetCatalog.Data.sprites[i].name) || Match(AssetCatalog.Data.sprites[i].group)) all.Add(i);
             int pages = Mathf.Max(1, (all.Count + PageSize - 1) / PageSize); page = Mathf.Clamp(page, 0, pages - 1);
-            Pager(l, all.Count, pages);
+            var g = VisualKit.Grid(l); SearchTile(g);
             foreach (var i in all.Skip(page * PageSize).Take(PageSize))
             {
                 var sp = AssetCatalog.Data.sprites[i]; int idx = i; bool sel = selected == "s" + i;
-                ThumbLine(l, AssetCatalog.SpriteAt(i), (sel ? "> " : "   ") + sp.name + "   " + sp.w + "x" + sp.h, () => { selected = sel ? null : "s" + idx; Rebuild(); }, sel);
-                if (!sel) continue;
-                Line(l, "Folder:  " + sp.group + "      Pixels per unit:  " + AssetCatalog.Format(sp.ppu), null, false, 1);
-                Line(l, "Pivot:  " + AssetCatalog.Format(sp.pivotX) + ", " + AssetCatalog.Format(sp.pivotY) + "      Mod target name:  " + sp.name, null, false, 1);
-                if (AssetCatalog.HasPreviews)
-                    Line(l, "+ EXPORT AS PNG", () =>
-                    {
-                        var png = SpriteExport.ToPng(AssetCatalog.SpriteAt(idx));
-                        if (png == null) { Say("Could not export."); return; }
-                        WebFileSystem.Download(sp.name + ".png", png); Say("Exported " + sp.name + ".png");
-                    }, true, 1);
-                if (AssetCatalog.HasPreviews)
-                    Line(l, "+ USE IN A MOD  (replace this sprite)", () => UseInMod(true, sp.name, SpriteExport.ToPng(AssetCatalog.SpriteAt(idx))), true, 1);
+                T(g, AssetCatalog.HasPreviews ? AssetCatalog.SpriteAt(i) : VisualKit.Glyph("picture"), Short(sp.name, 16), sel ? "s" : "n", () => { selected = sel ? null : "s" + idx; Rebuild(); });
             }
-            Pager(l, all.Count, pages);
+            PagerTiles(g, pages);
+            if (all.Count == 0) Line(l, "(nothing matches)", null);
+            int cur; if (selected == null || !selected.StartsWith("s") || !int.TryParse(selected.Substring(1), out cur) || cur < 0 || cur >= AssetCatalog.Data.sprites.Length) return;
+            var s = AssetCatalog.Data.sprites[cur];
+            Heading(l, s.name);
+            Line(l, s.w + "x" + s.h + " px     folder: " + s.group, null);
+            if (!AssetCatalog.HasPreviews) return;
+            var ag = VisualKit.Grid(l);
+            T(ag, VisualKit.Glyph("export"), "EXPORT PNG", "n", () =>
+            {
+                var png = SpriteExport.ToPng(AssetCatalog.SpriteAt(cur));
+                if (png == null) { Say("Could not export."); return; }
+                WebFileSystem.Download(s.name + ".png", png); Say("Exported " + s.name + ".png");
+            });
+            T(ag, VisualKit.Glyph("import"), "USE IN A MOD", "n", () => UseInMod(true, s.name, SpriteExport.ToPng(AssetCatalog.SpriteAt(cur))));
         }
 
-        private void Pager(Transform l, int count, int pages)
+        private void PagerTiles(Transform g, int pages)
         {
-            var row = new GameObject("Pager", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            row.transform.SetParent(l, false);
-            var h = row.GetComponent<HorizontalLayoutGroup>(); h.childControlWidth = h.childControlHeight = true; h.childForceExpandWidth = true;
-            row.GetComponent<LayoutElement>().preferredHeight = 50; row.GetComponent<LayoutElement>().minHeight = 50;
-            StudioKit.TextButton(row.transform, skin.font, "< PREVIOUS", 26, TextAnchor.MiddleCenter, 0, () => { page = (page + pages - 1) % pages; selected = null; Rebuild(); });
-            StudioKit.MakeText(row.transform, skin.font, count + " sprites - page " + (page + 1) + "/" + pages, 26, TextAnchor.MiddleCenter);
-            StudioKit.TextButton(row.transform, skin.font, "NEXT >", 26, TextAnchor.MiddleCenter, 0, () => { page = (page + 1) % pages; selected = null; Rebuild(); });
+            if (pages <= 1) return;
+            T(g, VisualKit.Glyph("arrow_l"), "PAGE " + (page + 1) + "/" + pages, "b", () => { page = (page + pages - 1) % pages; selected = null; Rebuild(); });
+            T(g, VisualKit.Glyph("arrow_r"), "NEXT", "b", () => { page = (page + 1) % pages; selected = null; Rebuild(); });
         }
 
         // ====================================================================== sounds
         private void SoundList(Transform l)
         {
             var d = AssetCatalog.Data;
-            for (int i = 0; i < d.sounds.Length; i++)
+            var all = new List<int>();
+            for (int i = 0; i < d.sounds.Length; i++) if (Match(d.sounds[i].name) || Match(d.sounds[i].group)) all.Add(i);
+            int pages = Mathf.Max(1, (all.Count + PageSize - 1) / PageSize); page = Mathf.Clamp(page, 0, pages - 1);
+            var g = VisualKit.Grid(l); SearchTile(g);
+            foreach (var i in all.Skip(page * PageSize).Take(PageSize))
             {
-                var s = d.sounds[i]; if (!Match(s.name) && !Match(s.group)) continue;
-                int idx = i; bool sel = selected == "a" + i;
-                Line(l, (sel ? "> " : "   ") + s.name + "   " + s.length.ToString("0.0") + " s", () => { selected = sel ? null : "a" + idx; Rebuild(); }, sel);
-                if (!sel) continue;
-                Line(l, "Folder:  " + s.group + "      Channels:  " + s.channels, null, false, 1);
-                if (AssetCatalog.HasPreviews)
+                var s = d.sounds[i]; int idx = i; bool sel = selected == "a" + i;
+                T(g, VisualKit.Glyph("speaker"), Short(s.name, 16) + "\n" + s.length.ToString("0.0") + " s", sel ? "s" : "n", () =>
                 {
-                    Line(l, "+ PLAY", () => { var c = AssetCatalog.SoundAt(idx); if (c != null) { preview.Stop(); preview.PlayOneShot(c); } }, true, 1);
-                    Line(l, "+ STOP", () => preview.Stop(), true, 1);
-                    Line(l, "+ EXPORT AS WAV", () =>
-                    {
-                        var wav = WavTools.FromClip(AssetCatalog.SoundAt(idx));
-                        if (wav == null) { Say("Could not export (streamed clip)."); return; }
-                        WebFileSystem.Download(s.name + ".wav", wav); Say("Exported " + s.name + ".wav");
-                    }, true, 1);
-                    Line(l, "+ USE IN A MOD  (replace this sound)", () => UseInMod(false, s.name, WavTools.FromClip(AssetCatalog.SoundAt(idx))), true, 1);
-                }
+                    selected = "a" + idx; if (AssetCatalog.HasPreviews) PlaySound(idx); Rebuild();   // tapping plays it, and the list stays where it is
+                });
             }
+            PagerTiles(g, pages);
+            if (all.Count == 0) Line(l, "(nothing matches)", null);
+            int cur; if (selected == null || !selected.StartsWith("a") || !int.TryParse(selected.Substring(1), out cur) || cur < 0 || cur >= d.sounds.Length) return;
+            var sn = d.sounds[cur];
+            Heading(l, sn.name);
+            Line(l, sn.length.ToString("0.0") + " s     channels: " + sn.channels + "     folder: " + sn.group, null);
+            if (!AssetCatalog.HasPreviews) return;
+            var ag = VisualKit.Grid(l);
+            T(ag, VisualKit.Glyph("play"), "PLAY", "n", () => PlaySound(cur));
+            T(ag, VisualKit.Glyph("trash"), "STOP", "n", () => preview.Stop());
+            T(ag, VisualKit.Glyph("export"), "EXPORT WAV", "n", () =>
+            {
+                var wav = WavTools.FromClip(AssetCatalog.SoundAt(cur));
+                if (wav == null) { Say("Could not export (streamed clip)."); return; }
+                WebFileSystem.Download(sn.name + ".wav", wav); Say("Exported " + sn.name + ".wav");
+            });
+            T(ag, VisualKit.Glyph("import"), "USE IN A MOD", "n", () => UseInMod(false, sn.name, WavTools.FromClip(AssetCatalog.SoundAt(cur))));
         }
 
         // ====================================================================== widgets
-        private void ThumbStrip(Transform l, IEnumerable<string> names)
-        {
-            var row = new GameObject("Thumbs", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            row.transform.SetParent(l, false);
-            var h = row.GetComponent<HorizontalLayoutGroup>(); h.childControlWidth = h.childControlHeight = false; h.childForceExpandWidth = false; h.spacing = 8; h.padding = new RectOffset(72, 0, 0, 0);
-            row.GetComponent<LayoutElement>().preferredHeight = 120; row.GetComponent<LayoutElement>().minHeight = 120;
-            foreach (var n in names)
-            {
-                var sp = AssetCatalog.SpriteAt(AssetCatalog.IndexOfSprite(n)); if (sp == null) continue;
-                var img = new GameObject("T", typeof(RectTransform), typeof(Image)); img.transform.SetParent(row.transform, false);
-                ((RectTransform)img.transform).sizeDelta = new Vector2(100, 110);
-                var im = img.GetComponent<Image>(); im.sprite = sp; im.preserveAspect = true; im.raycastTarget = false;
-            }
-        }
-
-        private void ThumbLine(Transform l, Sprite thumb, string text, Action click, bool emphasis)
-        {
-            var row = new GameObject("Row", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            row.transform.SetParent(l, false);
-            var h = row.GetComponent<HorizontalLayoutGroup>(); h.childControlWidth = h.childControlHeight = true; h.childForceExpandWidth = true; h.spacing = 10;
-            var le = row.GetComponent<LayoutElement>(); le.minHeight = 60; le.preferredHeight = 60;
-            var img = new GameObject("Thumb", typeof(RectTransform), typeof(Image), typeof(LayoutElement)); img.transform.SetParent(row.transform, false);
-            var im = img.GetComponent<Image>(); im.sprite = thumb; im.preserveAspect = true; im.raycastTarget = false; im.enabled = thumb != null;
-            var ile = img.GetComponent<LayoutElement>(); ile.minWidth = ile.preferredWidth = 54; ile.minHeight = ile.preferredHeight = 54;
-            var b = StudioKit.TextButton(row.transform, skin.font, text, 24, TextAnchor.MiddleLeft, 0, click, emphasis);
-            b.AddComponent<LayoutElement>().flexibleWidth = 1;
-        }
+        private string ScrollKeyNow() => tab + "|" + page + "|" + (picker != null);
 
         private Transform NewList()
         {
+            float keepY = ScrollKeep.Take(body, ScrollKeyNow(), ref lastScrollKey);
             Clear(body);
             var scroll = new GameObject("Scroll", typeof(RectTransform), typeof(ScrollRect), typeof(RectMask2D), typeof(Image));
             scroll.transform.SetParent(body, false);
@@ -255,6 +277,7 @@ namespace Pepeyo.Modding.UI
             var v = content.GetComponent<VerticalLayoutGroup>(); v.childControlHeight = v.childControlWidth = true; v.childForceExpandHeight = false; v.spacing = 3; v.padding = new RectOffset(10, 10, 6, 20);
             content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var sr = scroll.GetComponent<ScrollRect>(); sr.content = crt; sr.viewport = srt; sr.horizontal = false; sr.movementType = ScrollRect.MovementType.Clamped; sr.scrollSensitivity = 40;
+            ScrollKeep.Restore(this, sr, keepY);
             return content.transform;
         }
 

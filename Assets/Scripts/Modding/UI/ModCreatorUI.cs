@@ -21,11 +21,11 @@ namespace Pepeyo.Modding.UI
         private static readonly string[] CatNamesPlus = { "INFO", "ASSETS", "ENTITIES", "WORLD", "LOGIC", "FINISH", "VISUAL" };
         private static readonly string[][] SubNames =
         {
-            new[] { "Details", "Dependencies" }, new[] { "Sprites", "Sounds", "Library" }, new[] { "Sheet", "Copies", "Tuning" },
+            new[] { "Details", "Dependencies" }, new[] { "Sprites", "Sounds", "Library" }, new[] { "Copies", "Tuning" },
             new[] { "Map", "Objects" }, new[] { "Rules", "Guide" }, new[] { "Check", "Share" },
         };
 
-        private class Picker { public string Heading; public List<string> Options; public Func<string, string> Label; public Action<string> OnPick; public string Filter = ""; public int Page; }
+        private class Picker { public string Heading; public List<string> Options; public Func<string, string> Label; public Action<string> OnPick; public Func<string, Sprite> Icon; public string Filter = ""; public int Page; }
         private const int PickerPage = 30;
 
         private ModUISkin skin;
@@ -98,27 +98,7 @@ namespace Pepeyo.Modding.UI
         {
             ApplyLayout(false);
             modId = null; m = null; picker = null; Say(""); Clear(catBar); Clear(subBar);
-            var list = NewList();
-            Heading(list, "Your mods");
-            var mods = ModStore.List();
-            if (mods.Count == 0) Line(list, "(none yet)", null);
-            foreach (var mod in mods)
-            {
-                var id = mod.Manifest.id;
-                Line(list, (mod.Enabled ? "[ON]  " : "[OFF] ") + mod.Manifest.name + "   (" + id + ")", () => OpenMod(id));
-            }
-            Heading(list, "Start something new");
-            Line(list, "+ NEW EMPTY MOD", () => Ask("Name of the new mod:", "My Mod", name =>
-            {
-                var id = Slug(name); var r = ModStore.Create(id, name.Trim()); Say(r.Message); if (r.Ok) OpenMod(id);
-            }), true);
-            Line(list, "+ NEW MOD FROM A GAME CHARACTER  (copies its sprites and sounds)", () =>
-                Pick("Which character?", LogicSchema.BaseEntities, s => s, id =>
-                {
-                    var ent = AssetCatalog.Entity(id); var r = ModStore.CreateEntityTemplate(ent); Say(r.Message);
-                    if (r.Ok) OpenMod(r.ModId); else ShowModList();
-                }), true);
-            Line(list, "ASSET LIBRARY  (every sprite, sound, character and object of the game)", () => AssetLibraryUI.Open(transform), true);
+            VisModList(NewList());
         }
 
         private void OpenMod(string id, string tabName = null, string ruleId = null)
@@ -153,7 +133,6 @@ namespace Pepeyo.Modding.UI
                 case "ASSETS/Sprites": BuildSprites(l, null); break;
                 case "ASSETS/Sounds": BuildSounds(l, null); break;
                 case "ASSETS/Library": BuildLibrary(l); break;
-                case "ENTITIES/Sheet": BuildSheet(l); break;
                 case "ENTITIES/Copies": BuildCopies(l); break;
                 case "ENTITIES/Tuning": BuildTuning(l, true); break;
                 case "WORLD/Map": BuildMap(l); break;
@@ -191,9 +170,9 @@ namespace Pepeyo.Modding.UI
         }
 
         // ============================================================ searchable picker
-        private void Pick(string heading, IEnumerable<string> options, Func<string, string> label, Action<string> onPick)
+        private void Pick(string heading, IEnumerable<string> options, Func<string, string> label, Action<string> onPick, Func<string, Sprite> icon = null)
         {
-            picker = new Picker { Heading = heading, Options = options.ToList(), Label = label ?? (s => s), OnPick = onPick };
+            picker = new Picker { Heading = heading, Options = options.ToList(), Label = label ?? (s => s), OnPick = onPick, Icon = icon };
             Redraw();
         }
 
@@ -207,6 +186,7 @@ namespace Pepeyo.Modding.UI
 
         private void DrawPicker(Transform l)
         {
+            if (visual || m == null) { DrawVisualPicker(l); return; }
             var p = picker;
             Heading(l, p.Heading);
             Line(l, "SEARCH:  " + (string.IsNullOrEmpty(p.Filter) ? "(all)  tap to search" : p.Filter), () => Ask("Search (empty = all):", p.Filter, v => { p.Filter = v.Trim(); p.Page = 0; Redraw(); }), true);
@@ -416,7 +396,7 @@ namespace Pepeyo.Modding.UI
         }
 
         // ============================================================ ENTITIES: sheet (everything about ONE entity in one place)
-        private EntityDef OwnDef(string id) => (m.entities ?? new EntityDef[0]).FirstOrDefault(e => e.id == id);
+        private EntityDef OwnDef(string id) => m == null ? null : (m.entities ?? new EntityDef[0]).FirstOrDefault(e => e.id == id);
 
         private string RootOf(string id)
         {
@@ -491,7 +471,8 @@ namespace Pepeyo.Modding.UI
             if (family.Count < 2 || LogicSchema.IsObject(RootOf(id))) { SetProp(id, key, value); Commit(); return; }
             Pick("Apply this change to...", new[] { "one", "all" },
                 s => s == "one" ? "Only " + id : "All " + family.Count + ":  " + string.Join(", ", family.ToArray()),
-                choice => { foreach (var t in choice == "all" ? family : new List<string> { id }) SetProp(t, key, value); Commit(); });
+                choice => { foreach (var t in choice == "all" ? family : new List<string> { id }) SetProp(t, key, value); Commit(); },
+                s => VisualKit.Glyph(s == "one" ? "person" : "copy"));
         }
 
         private void MakeCopies(string srcId, int n, string name)
@@ -551,7 +532,7 @@ namespace Pepeyo.Modding.UI
             {
                 if (ev == GameEvents.NotebookCollected) Ask("After how many notebooks? (1-10)", "3", v => QuickRuleBody(id, spawn, ev, Mathf.Clamp(Mathf.RoundToInt(Num(v, 3f)), 1, 10)));
                 else QuickRuleBody(id, spawn, ev, 0);
-            });
+            }, ev => VisualKit.Glyph(EventGlyph(ev)));
         }
 
         private void QuickRuleBody(string id, bool spawn, string ev, int notebooks)
@@ -572,7 +553,7 @@ namespace Pepeyo.Modding.UI
                         var a = new LogicAction(); ResetAct(a, LogicSchema.ActSetProperty); a.entity = id; a.key = key; a.value = v;
                         r.actions = new[] { a }; r.name = "When " + when + ": " + meta.Label + " of " + id + " = " + v; AddRule(r);
                     });
-                });
+                }, k => VisualKit.Glyph(PropGlyph(all.First(x => x.Key == k))));
                 return;
             }
             Pick("Where does " + id + " appear?", new[] { "coords", "map", "baldi" },
@@ -588,7 +569,7 @@ namespace Pepeyo.Modding.UI
                         float x, y, z; if (!ParseXYZ(v, out x, out y, out z)) { Say("Type three numbers, like: 5.87, 0, 4.22"); return; }
                         a.hasPosition = true; a.x = x; a.y = y; a.z = z; AddRule(r);
                     });
-                });
+                }, s2 => VisualKit.Glyph(s2 == "coords" ? "pencil" : s2 == "map" ? "map" : "head"));
         }
 
         private void BuildSheet(Transform l)
@@ -1170,8 +1151,12 @@ namespace Pepeyo.Modding.UI
         // ============================================================ layout helpers
         private void ClearThumbs() { foreach (var t in thumbs) if (t != null) Destroy(t); thumbs.Clear(); foreach (var sp in thumbSprites) if (sp != null) Destroy(sp); thumbSprites.Clear(); }
 
+        private string lastScrollKey;
+        private string ScrollKeyNow() => modId + "|" + visual + "|" + vPage + "|" + cat + "|" + sub + "|" + sheetEntity + "|" + (picker != null ? "p" + picker.Page + picker.Heading : "") + "|" + selRule;
+
         private Transform NewList()
         {
+            float keepY = ScrollKeep.Take(body, ScrollKeyNow(), ref lastScrollKey);
             Clear(body); ClearThumbs();
             var scroll = new GameObject("Scroll", typeof(RectTransform), typeof(ScrollRect), typeof(RectMask2D), typeof(Image));
             scroll.transform.SetParent(body, false);
@@ -1183,6 +1168,7 @@ namespace Pepeyo.Modding.UI
             var v = content.GetComponent<VerticalLayoutGroup>(); v.childControlHeight = v.childControlWidth = true; v.childForceExpandHeight = false; v.spacing = 3; v.padding = new RectOffset(10, 10, 6, 20);
             content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var sr = scroll.GetComponent<ScrollRect>(); sr.content = crt; sr.viewport = srt; sr.horizontal = false; sr.movementType = ScrollRect.MovementType.Clamped; sr.scrollSensitivity = 40;
+            ScrollKeep.Restore(this, sr, keepY);
             return content.transform;
         }
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -93,6 +94,42 @@ namespace Pepeyo.Modding.UI
             g.startCorner = GridLayoutGroup.Corner.UpperLeft; g.startAxis = GridLayoutGroup.Axis.Horizontal; g.childAlignment = TextAnchor.UpperLeft;
             g.constraint = GridLayoutGroup.Constraint.Flexible;
             return go.transform;
+        }
+    }
+
+    /// <summary>Keeps the scroll position when a screen is rebuilt after a tap (instead of jumping back to the top).</summary>
+    public static class ScrollKeep
+    {
+        /// <summary>Position to restore: the old one if the screen is the same (same key), else 0.</summary>
+        public static float Take(Transform body, string key, ref string lastKey)
+        {
+            float y = 0f;
+            var all = body.GetComponentsInChildren<ScrollRect>();
+            if (all.Length > 0 && key == lastKey) { var old = all[all.Length - 1]; if (old != null && old.content != null) y = old.content.anchoredPosition.y; }
+            lastKey = key; return y;
+        }
+
+        public static void Restore(MonoBehaviour host, ScrollRect sr, float y)
+        {
+            if (y <= 1f || host == null || !host.isActiveAndEnabled) return;
+            var cg = sr.gameObject.GetComponent<CanvasGroup>() ?? sr.gameObject.AddComponent<CanvasGroup>();
+            cg.alpha = 0f;                                   // hidden for the two frames the layout needs, so there is no flash at the top
+            host.StartCoroutine(Run(sr, cg, y));
+        }
+
+        private static IEnumerator Run(ScrollRect sr, CanvasGroup cg, float y)
+        {
+            yield return null; yield return null;
+            if (sr == null) yield break;
+            Canvas.ForceUpdateCanvases();
+            if (sr.content != null)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(sr.content);
+                float max = Mathf.Max(0f, sr.content.rect.height - ((RectTransform)sr.viewport).rect.height);
+                sr.velocity = Vector2.zero;
+                sr.content.anchoredPosition = new Vector2(sr.content.anchoredPosition.x, Mathf.Clamp(y, 0f, max));
+            }
+            if (cg != null) cg.alpha = 1f;
         }
     }
 }

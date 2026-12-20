@@ -40,10 +40,11 @@ Los mods del formato 1 siguen funcionando sin cambios.
 ## Modo visual del Creator (Fase 2)
 Al abrir un mod ahora ves un **riel de iconos** a la izquierda y páginas hechas de **fichas con imagen**:
 - **ENTITIES**: eliges una cara (personaje, tus copias, o OBJECTS para puertas/cuadernos…). Debajo salen sus acciones (COPY IT / DELETE COPY), sus **sprites** como miniaturas (toca uno → REPLACE WITH MY PNG / EXPORT / BACK TO ORIGINAL), sus **sonidos** (PLAY / REPLACE / EXPORT), sus **propiedades** como fichas con el valor actual (toca para cambiar; escribe `max` para el tope) y sus **reglas** con atajos "WHEN… CHANGE IT" y "WHEN… APPEAR".
+- Los selectores ("¿qué personaje?", "¿cuándo ocurre?", "¿qué propiedad?") son cuadrículas de fichas con imagen, con búsqueda y páginas. La lista de mods y la **Asset Library** también son fichas (tocar un sonido lo reproduce).
 - **RULES**: cada regla es una ficha; "NEW RULE" abre el editor de reglas. (El editor por bloques llega en la siguiente fase.)
 - **MAP**: abre el editor de mapa y lista los cambios del mod.
 - **FINISH**: ON/OFF, exportar .zip, copiar, borrar, nombre/versión/autor/descripción y la revisión de errores.
-- **ADVANCED**: las pestañas de texto de siempre (en la barra de arriba hay una pestaña **VISUAL** para volver).
+- **Modo experto (texto)**: ya no está en el riel; solo se entra desde FINISH > EXPERT TEXT MODE (o al abrir una regla). En su barra superior hay una pestaña **VISUAL** para volver.
 Los iconos son PNG de 128 px en `Assets/Resources/ModIcons/` (se pueden reemplazar por otros del mismo nombre). Código: `UI/VisualKit.cs` (fichas y marcos) y `UI/ModCreatorVisual.cs` (páginas).
 
 ## Ficha por entidad (ENTITIES > Sheet) – Fase 1

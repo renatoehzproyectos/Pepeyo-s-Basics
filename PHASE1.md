@@ -95,3 +95,9 @@ Pendiente (siguientes fases): evento "intento de abrir puerta", soda infinita (p
 Nuevos: `UI/VisualKit.cs`, `UI/ModCreatorVisual.cs` (ModCreatorUI ahora es `partial`), 29 iconos en `Resources/ModIcons/`.
 ModCreatorUI: abre en modo visual salvo cuando se vuelve del Map Editor o de una regla; la pestaña "VISUAL" y el icono ADVANCED alternan entre ambos modos.
 Pendiente: editor de reglas por bloques, editor de mapa con paleta de iconos, lista de mods visual, reglas rápidas generales.
+
+---
+# Fase 6.1 – Arreglos del modo visual
+- Scroll: `ScrollKeep` (VisualKit.cs) recuerda la posición al reconstruir una pantalla tras un toque (Creator y Asset Library); solo vuelve arriba si cambia de página/entidad/pestaña.
+- Selectores en fichas (`DrawVisualPicker`), lista de mods en fichas (`VisModList`), Asset Library en fichas (`AssetLibraryUI` reescrita; tocar un sonido lo reproduce).
+- Se quitó ADVANCED del riel y la pestaña de texto "Sheet"; el modo texto queda en FINISH > EXPERT TEXT MODE hasta que existan el editor de reglas por bloques y el de mapa.

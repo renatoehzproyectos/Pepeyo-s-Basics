@@ -20,8 +20,8 @@ namespace Pepeyo.Modding.UI
         private RectTransform rail;
         private readonly List<Sprite> thumbSprites = new List<Sprite>();
 
-        private static readonly string[] RailNames = { "ENTITIES", "RULES", "MAP", "FINISH", "ADVANCED" };
-        private static readonly string[] RailIcons = { "head", "rule", "map", "check", "text" };
+        private static readonly string[] RailNames = { "ENTITIES", "RULES", "MAP", "FINISH" };
+        private static readonly string[] RailIcons = { "head", "rule", "map", "check" };
         private const int TilesPerPage = 22;
 
         // ============================================================ frame
@@ -57,9 +57,7 @@ namespace Pepeyo.Modding.UI
                 int ii = i;
                 VisualKit.Tile(rail, skin.font, VisualKit.Glyph(RailIcons[i]), RailNames[i], i == vPage ? "s" : "r", () =>
                 {
-                    picker = null; Say("");
-                    if (ii == RailNames.Length - 1) { visual = false; cat = 2; sub = 0; }
-                    else { vPage = ii; delArm = null; deleteArmed = false; }
+                    picker = null; Say(""); vPage = ii; delArm = null; deleteArmed = false;
                     Rebuild();
                 }, null, 16);
             }
@@ -142,7 +140,7 @@ namespace Pepeyo.Modding.UI
                     () => { sheetEntity = sheetEntity == e2 ? null : e2; selAsset = null; sprPage = sndPage = 0; sprFilter = ""; delArm = null; Rebuild(); },
                     own ? VisualKit.Glyph("copy") : null, 16);
             }
-            if (!vObjects) Tile(g, "plus", "NEW COPY", "b", () => Pick("Copy which character?", LogicSchema.BaseEntities, Who, b => { sheetEntity = b; CopyFlow(b); }));
+            if (!vObjects) Tile(g, "plus", "NEW COPY", "b", () => Pick("Copy which character?", LogicSchema.BaseEntities, Who, b => { sheetEntity = b; CopyFlow(b); }, EntityThumb));
             Tile(g, vObjects ? "head" : "door", vObjects ? "CHARACTERS" : "OBJECTS", "b", () => { vObjects = !vObjects; sheetEntity = null; Rebuild(); });
             if (sheetEntity == null) { Line(l, "Tap a face to see its sprites, sounds and properties.", null); return; }
 
@@ -375,6 +373,68 @@ namespace Pepeyo.Modding.UI
             Tile(ig, "pencil", "AUTHOR\n" + (string.IsNullOrEmpty(m.author) ? "-" : Shorten(m.author, 10)), "n", () => Ask("Author:", m.author, v => { m.author = v.Trim(); Commit(); }), null, 14);
             Tile(ig, "pencil", "DESCRIPTION", "n", () => Ask("Description:", m.description, v => { m.description = v.Trim(); Commit(); }), null, 14);
             BuildCheck(l);
+            Heading(l, "Expert");
+            var xg = VisualKit.Grid(l);
+            Tile(xg, "wrench", "EXPERT TEXT MODE", "n", () => { visual = false; cat = 0; sub = 0; picker = null; Rebuild(); }, null, 14);
+        }
+
+        // ============================================================ visual picker (tiles instead of a text list)
+        private static string EventGlyph(string ev)
+        {
+            var e = (ev ?? "").ToLowerInvariant();
+            if (e.Contains("notebook")) return "notebook";
+            if (e.Contains("door")) return "door";
+            if (e.Contains("start")) return "play";
+            if (e.Contains("spoop") || e.Contains("chase") || e.Contains("baldi")) return "head";
+            if (e.Contains("item")) return "star";
+            if (e.Contains("timer")) return "gear";
+            return "bolt";
+        }
+
+        private void DrawVisualPicker(Transform l)
+        {
+            var p = picker;
+            Heading(l, p.Heading);
+            var shown = p.Options.Where(o => string.IsNullOrEmpty(p.Filter) || p.Label(o).IndexOf(p.Filter, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            const int per = 24;
+            int pages = Mathf.Max(1, (shown.Count + per - 1) / per); p.Page = Mathf.Clamp(p.Page, 0, pages - 1);
+            var g = VisualKit.Grid(l);
+            Tile(g, "arrow_l", "CANCEL", "b", () => { picker = null; Redraw(); });
+            Tile(g, "search", string.IsNullOrEmpty(p.Filter) ? "SEARCH" : p.Filter, "b", () => Ask("Search (empty = all):", p.Filter, v => { p.Filter = v.Trim(); p.Page = 0; Redraw(); }));
+            if (pages > 1)
+            {
+                Tile(g, "arrow_l", "PAGE " + (p.Page + 1) + "/" + pages, "b", () => { p.Page = (p.Page + pages - 1) % pages; Redraw(); });
+                Tile(g, "arrow_r", "NEXT", "b", () => { p.Page = (p.Page + 1) % pages; Redraw(); });
+            }
+            foreach (var o in shown.Skip(p.Page * per).Take(per))
+            {
+                var opt = o; var ic = p.Icon != null ? p.Icon(o) : null;
+                VisualKit.Tile(g, skin.font, ic ?? VisualKit.Glyph("star"), Shorten(p.Label(o), 30), "n", () => { var cb = p.OnPick; picker = null; Redraw(); cb(opt); }, null, 14);
+            }
+            if (shown.Count == 0) Line(l, "(nothing matches)", null);
+        }
+
+        // ============================================================ visual mod list
+        private void VisModList(Transform list)
+        {
+            Heading(list, "Your mods");
+            var g = VisualKit.Grid(list, 130f, 150f);
+            foreach (var mod in ModStore.List())
+            {
+                var id = mod.Manifest.id;
+                VisualKit.Tile(g, skin.font, VisualKit.Glyph("folder"), Shorten(mod.Manifest.name, 18), mod.Enabled ? "s" : "n", () => OpenMod(id), mod.Enabled ? VisualKit.Glyph("check") : null, 15);
+            }
+            Tile(g, "plus", "NEW MOD", "b", () => Ask("Name of the new mod:", "My Mod", name =>
+            {
+                var id = Slug(name); var r = ModStore.Create(id, name.Trim()); Say(r.Message); if (r.Ok) OpenMod(id);
+            }));
+            Tile(g, "head", "FROM A CHARACTER", "b", () => Pick("Which character?", LogicSchema.BaseEntities, s2 => s2, id =>
+            {
+                var ent = AssetCatalog.Entity(id); var r = ModStore.CreateEntityTemplate(ent); Say(r.Message);
+                if (r.Ok) OpenMod(r.ModId); else ShowModList();
+            }, EntityThumb), null, 15);
+            Tile(g, "picture", "ASSET LIBRARY", "b", () => AssetLibraryUI.Open(transform), null, 15);
+            if (ModStore.List().Count == 0) Line(list, "Make your first mod with NEW MOD.", null);
         }
     }
 }
