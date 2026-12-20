@@ -52,7 +52,7 @@ public class CraftersScript : MonoBehaviour
 	}
 	private void FixedUpdate()
 	{
-		if (gc.notebooks >= 7) // If the player has more then 7 notebooks
+		if (gc.notebooks >= gc.requiredNotebooks) // If the player has more then 7 notebooks
 		{
 			Vector3 direction = player.position - transform.position;
 			RaycastHit raycastHit;

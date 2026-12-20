@@ -141,14 +141,14 @@ public class GameControllerScript : MonoBehaviour
 	{
 		if (mode == "story")
 		{
-			notebookCount.text = notebooks.ToString() + "/7 Notebooks";
+			notebookCount.text = notebooks.ToString() + "/" + requiredNotebooks + " Notebooks";
 		}
 		else
 		{
 			notebookCount.text = notebooks.ToString() + " Notebooks";
 		}
 
-		if (notebooks == 7 & mode == "story")
+		if (notebooks == requiredNotebooks & mode == "story")
 		{
 			ActivateFinaleMode();
 		}
@@ -284,7 +284,7 @@ public class GameControllerScript : MonoBehaviour
 			quarter.SetActive(true);
 			tutorBaldi.PlayOneShot(aud_Prize);
 		}
-		else if (notebooks == 7 & mode == "story") // Plays the all 7 notebook sound
+		else if (notebooks == requiredNotebooks & mode == "story") // Plays the all 7 notebook sound
 		{
 			audioDevice.PlayOneShot(aud_AllNotebooks, 0.8f);
 		}
@@ -634,6 +634,7 @@ public class GameControllerScript : MonoBehaviour
 	public RectTransform boots;
 	public string mode;
 	public int notebooks;
+	public int requiredNotebooks = 7;   // 7 in the School; the Level Editor sets it to the number of notebooks in the level
 	public int failedNotebooks;
 	public bool spoopMode;
 	public bool finaleMode;

@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 
 namespace Pepeyo.Modding
 {
-    public enum LTool { Room, Erase, DeleteRoom, Point }
+    public enum LTool { Room, Erase, Delete, Point, Place, Select }
 
     /// <summary>
     /// The Level Editor (port of LevelStudio's EditorController): a top-down 3D view of the level being built, a grid, and tools.
@@ -21,6 +21,12 @@ namespace Pepeyo.Modding
         public LevelData Data { get; private set; }
         public LTool Tool { get; private set; } = LTool.Room;
         public string RoomType { get; private set; } = "hall";
+        public string Category { get; private set; } = "rooms";
+        public ContentDef Content { get; private set; }
+        public PlacedRef Selected { get; private set; }
+        public ushort SelectedRoom { get; private set; }
+        public float PlaceYaw { get; private set; }
+        public LDir PlaceDir { get; private set; } = LDir.North;
         public Camera Cam { get; private set; }
         public bool Dirty { get; private set; }
         public bool CeilingHidden { get; private set; } = true;
@@ -31,7 +37,8 @@ namespace Pepeyo.Modding
         public event Action Changed;
         public event Action<string> Message;
 
-        private LevelBuilder builder;
+        private LevelBuilder builder; private LevelVisuals visuals;
+        private GameObject selRect; private PlacedRef dragRef; private bool dragPushed;
         private Transform levelRoot;
         private Scene scene;
         private readonly List<Canvas> ownCanvases = new List<Canvas>();
@@ -83,6 +90,8 @@ namespace Pepeyo.Modding
             previewRect = GameObject.CreatePrimitive(PrimitiveType.Quad); Destroy(previewRect.GetComponent<Collider>());
             previewRect.GetComponent<Renderer>().material = new Material(lineMat); previewRect.SetActive(false);
             previewRect.transform.SetParent(transform);
+            selRect = GameObject.CreatePrimitive(PrimitiveType.Quad); Destroy(selRect.GetComponent<Collider>());
+            selRect.GetComponent<Renderer>().material = new Material(lineMat); selRect.SetActive(false); selRect.transform.SetParent(transform);
             markerGo = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(markerGo.GetComponent<Collider>());
             markerGo.GetComponent<Renderer>().material.color = Color.red; markerGo.SetActive(false); markerGo.transform.SetParent(transform);
         }
@@ -95,6 +104,8 @@ namespace Pepeyo.Modding
             var rootGo = new GameObject("Level"); levelRoot = rootGo.transform; levelRoot.SetParent(transform);
             builder = new LevelBuilder(Data, levelRoot, false) { Ceilings = !CeilingHidden };
             builder.BuildAll();
+            visuals = new LevelVisuals(levelRoot); visuals.Rebuild(Data);
+            Selected = PlacedRef.None; SelectedRoom = 0;
             BuildGrid();
             pivot = new Vector3(Data.sizeX * LevelOps.CellSize * 0.5f, 0f, Data.sizeZ * LevelOps.CellSize * 0.5f);
             dist = Mathf.Clamp(Mathf.Max(Data.sizeX, Data.sizeZ) * LevelOps.CellSize * 0.9f, 60f, 1200f);
@@ -118,26 +129,69 @@ namespace Pepeyo.Modding
         public void RegisterCanvas(Canvas c) => ownCanvases.Add(c);
 
         // ================================================================== tools
-        public void SelectRoomTool(string roomType) { Tool = LTool.Room; RoomType = roomType; CancelStroke(); Changed?.Invoke(); }
-        public void SelectTool(LTool t) { Tool = t; CancelStroke(); Changed?.Invoke(); }
+        public void SelectCategory(string cat)
+        {
+            Category = cat; CancelStroke(); Selected = PlacedRef.None;
+            if (cat == "rooms") { Tool = LTool.Room; }
+            else { var list = LevelContent.In(cat); if (Content == null || Content.category != cat) Content = list[0]; Tool = LTool.Place; }
+            Changed?.Invoke();
+        }
+        public void SelectRoomTool(string roomType) { Category = "rooms"; Tool = LTool.Room; RoomType = roomType; CancelStroke(); Changed?.Invoke(); }
+        public void SelectContent(ContentDef c) { Category = c.category; Content = c; Tool = LTool.Place; CancelStroke(); Changed?.Invoke(); }
+        public void SelectTool(LTool t) { Tool = t; CancelStroke(); if (t != LTool.Select) { Selected = PlacedRef.None; SelectedRoom = 0; } Changed?.Invoke(); }
         public void Say(string s) => Message?.Invoke(s);
 
         public void ToggleCeiling() { CeilingHidden = !CeilingHidden; builder.SetCeilings(!CeilingHidden); Changed?.Invoke(); }
         public void TopView() { pitch = 89f; yaw = 0f; }
         public void ResetView() { pitch = 70f; yaw = 0f; pivot = new Vector3(Data.sizeX * 5f, 0, Data.sizeZ * 5f); }
-
-        private void Commit(Action edit, LInt2 a, LInt2 b)
+        public void RotatePlacement()
         {
-            History.Push(Data);
-            edit();
-            LevelOps.PruneEmptyRooms(Data);
-            builder.MarkAllDirty(); builder.Flush();      // pruning can renumber rooms, so refresh everything (cheap enough per stroke)
-            Dirty = true; Changed?.Invoke();
+            if (Selected.Valid) { History.Push(Data); var e = LevelPlacement.Rotate(Data, Selected); if (e != null) { Say(e); return; } Dirty = true; Refresh(); return; }
+            PlaceYaw = (PlaceYaw + 90f) % 360f; PlaceDir = (LDir)(((int)PlaceDir + 1) % 4); Changed?.Invoke(); Say("Rotation: " + PlaceYaw + " deg");
+        }
+        public void DeleteSelected()
+        {
+            if (!Selected.Valid) { Say("Select something first."); return; }
+            History.Push(Data); var e = LevelPlacement.Delete(Data, Selected); if (e != null) { Say(e); return; }
+            Selected = PlacedRef.None; Dirty = true; Refresh();
         }
 
-        private void ApplyStroke(LInt2 a, LInt2 b)
+        /// <summary>Everything that changed the level goes through here: rebuild the 3D level and the content, mark the level as modified.</summary>
+        private void Refresh() { LevelOps.PruneEmptyRooms(Data); builder.MarkAllDirty(); builder.Flush(); visuals.Rebuild(Data); Dirty = true; Changed?.Invoke(); }
+
+        private void Commit(Action edit)
+        {
+            History.Push(Data); edit(); Refresh();
+        }
+
+        public void ResizeLevel(int dx, int dz)
+        {
+            int nx = Mathf.Clamp(Data.sizeX + dx, LevelOps.MinSize, LevelOps.MaxSize), nz = Mathf.Clamp(Data.sizeZ + dz, LevelOps.MinSize, LevelOps.MaxSize);
+            if (nx == Data.sizeX && nz == Data.sizeZ) return;
+            History.Push(Data);
+            LevelOps.Resize(Data, nx, nz);
+            LevelOps.RemoveOrphans(Data);
+            StartLevelKeepView(); Dirty = true;
+        }
+
+        public void CycleTexture(string kind, int step)
+        {
+            var room = LevelOps.Room(Data, SelectedRoom); var lib = LevelMaterialLibrary.Load(); if (room == null || lib == null) return;
+            var ids = new List<string>(lib.Ids(kind)); if (ids.Count == 0) return;
+            string cur = LevelCatalog.Resolve(room, kind); int i = Mathf.Max(0, ids.IndexOf(cur)); string next = ids[(i + step + ids.Count) % ids.Count];
+            History.Push(Data);
+            if (kind == "floor") room.textures.floor = next; else if (kind == "wall") room.textures.wall = next; else room.textures.ceiling = next;
+            Refresh();
+        }
+
+        public string RoomTextureName(string kind) { var r = LevelOps.Room(Data, SelectedRoom); return r == null ? "" : LevelCatalog.Resolve(r, kind); }
+        public string RoomName() { var r = LevelOps.Room(Data, SelectedRoom); return r == null ? "" : LevelCatalog.Room(r.roomType).name + " #" + SelectedRoom; }
+
+        // ---- one tap / one stroke
+        private void ApplyStroke(LInt2 a, LInt2 b, Vector3 wStart, Vector3 wEnd)
         {
             a = Clamp(a); b = Clamp(b);
+            string err = null;
             switch (Tool)
             {
                 case LTool.Room:
@@ -146,24 +200,62 @@ namespace Pepeyo.Modding
                         ushort id;
                         if (RoomType == "hall") { id = 1; Data.rooms[0].roomType = "hall"; }
                         else id = LevelOps.AddRoom(Data, new LRoom { roomType = RoomType });
-                        if (id == 0) { Say("Too many rooms."); return; }
+                        if (id == 0) { err = "Too many rooms."; return; }
                         LevelOps.PaintRect(Data, a, b, id);
-                    }, a, b); break;
-                case LTool.Erase: Commit(() => LevelOps.EraseRect(Data, a, b), a, b); break;
-                case LTool.DeleteRoom:
+                    }); break;
+                case LTool.Erase: Commit(() => LevelOps.EraseRect(Data, a, b)); break;
+                case LTool.Delete:
                     {
+                        var hit = LevelPlacement.Pick(Data, wEnd);
+                        if (hit.Valid) { Commit(() => err = LevelPlacement.Delete(Data, hit)); break; }
                         ushort id = LevelOps.RoomAt(Data, a);
-                        if (id == 0) { Say("No room there."); break; }
-                        if (id == 1) { Say("The hall can't be deleted (erase it instead)."); break; }
-                        Commit(() => LevelOps.RemoveRoom(Data, id), a, a);
+                        if (id == 0) err = "Nothing there.";
+                        else if (id == 1) err = "The hall can't be deleted (use the eraser).";
+                        else Commit(() => LevelOps.RemoveRoom(Data, id));
                         break;
                     }
-                case LTool.Point:
-                    Point = LevelOps.CellCenter(a); Changed?.Invoke(); break;
+                case LTool.Point: Point = LevelOps.CellCenter(a); Changed?.Invoke(); break;
+                case LTool.Place:
+                    if (Content == null) break;
+                    Commit(() =>
+                    {
+                        switch (Content.kind)
+                        {
+                            case PlaceKind.Edge: LevelPlacement.EdgeAt(wEnd, out var ec, out var ed, out _); err = LevelPlacement.PlaceEdge(Data, Content, ec, ed); break;
+                            case PlaceKind.Cell: err = LevelPlacement.PlaceCell(Data, Content, LevelOps.CellOf(wEnd)); break;
+                            case PlaceKind.Free: err = LevelPlacement.PlaceFree(Data, Content, wEnd, PlaceYaw); break;
+                            case PlaceKind.Spawn: err = LevelPlacement.PlaceSpawn(Data, LevelOps.CellOf(wEnd), PlaceDir); break;
+                        }
+                    });
+                    if (err != null) History.DropLast();      // nothing was placed: drop the snapshot we just took
+                    break;
             }
+            if (err != null) Say(err);
         }
 
-        private LInt2 Clamp(LInt2 p) => new LInt2(Mathf.Clamp(p.x, 0, Data.sizeX - 1), Mathf.Clamp(p.z, 0, Data.sizeZ - 1));
+        private void SelectAt(Vector3 w)
+        {
+            Selected = LevelPlacement.Pick(Data, w); SelectedRoom = 0;
+            if (!Selected.Valid) { var r = LevelOps.RoomAt(Data, LevelOps.CellOf(w)); SelectedRoom = r; }
+            Changed?.Invoke();
+        }
+
+        // ---- play / load
+        public void Play()
+        {
+            var err = LevelPlacement.PlayCheck(Data); if (err != null) { Say(err); return; }
+            var r = Save(); if (!r.Ok) { Say(r.Message); return; }
+            LevelPlaySession.Begin(Data, MapEditorSession.ModId);
+        }
+
+        public void Reload()
+        {
+            var mod = ModStore.List().Find(m => m.Manifest.id == MapEditorSession.ModId);
+            LevelData loaded = mod?.Manifest.levels != null && mod.Manifest.levels.Length > 0 ? mod.Manifest.levels[0] : null;
+            History.Push(Data);
+            Data = loaded != null && LevelOps.Validate(loaded) == null ? loaded : LevelOps.New();
+            StartLevel(); Dirty = false; Say("Level loaded.");
+        }
 
         public void Undo() { var d = History.Undo(Data); if (d != null) { Data = d; Dirty = true; StartLevelKeepView(); } }
         public void Redo() { var d = History.Redo(Data); if (d != null) { Data = d; Dirty = true; StartLevelKeepView(); } }
@@ -242,17 +334,42 @@ namespace Pepeyo.Modding
             pivot.x = Mathf.Clamp(pivot.x, -50, Data.sizeX * LevelOps.CellSize + 50); pivot.z = Mathf.Clamp(pivot.z, -50, Data.sizeZ * LevelOps.CellSize + 50);
         }
 
+        private bool Ground(Vector2 screen, out Vector3 w)
+        {
+            w = default; if (Cam == null) return false;
+            var ray = Cam.ScreenPointToRay(screen); var plane = new Plane(Vector3.up, Vector3.zero);
+            if (!plane.Raycast(ray, out float t)) return false; w = ray.GetPoint(t); return true;
+        }
+        private Vector3 wStart, wEnd;
+
         private void Begin(Vector2 pos, bool ui)
         {
             overUI = ui; lastPos = pos; mode = ui ? 0 : 1;
             if (ui) return;
-            if (CellAt(pos, out var c)) { stroking = true; strokeStart = strokeEnd = c; } else mode = 0;
+            if (CellAt(pos, out var c) && Ground(pos, out wStart)) { stroking = true; strokeStart = strokeEnd = c; wEnd = wStart; dragRef = PlacedRef.None; dragPushed = false; if (Tool == LTool.Select) { SelectAt(wStart); if (Selected.Valid) dragRef = Selected; } }
+            else mode = 0;
         }
-        private void Continue(Vector2 pos) { if (mode == 1 && stroking && CellAt(pos, out var c)) strokeEnd = c; }
+        private void Continue(Vector2 pos)
+        {
+            if (mode != 1 || !stroking) return;
+            if (CellAt(pos, out var c)) strokeEnd = c;
+            if (Ground(pos, out var w)) wEnd = w;
+            if (Tool == LTool.Select && dragRef.Valid && (wEnd - wStart).sqrMagnitude > 4f)    // dragging the selected thing
+            {
+                if (!dragPushed) { History.Push(Data); dragPushed = true; }
+                var r = dragRef; var e = LevelPlacement.Move(Data, ref r, wEnd);
+                if (e == null) { dragRef = r; Selected = r; builder.MarkAllDirty(); builder.Flush(); visuals.Rebuild(Data); Dirty = true; }
+            }
+        }
         private void End(Vector2 pos)
         {
-            if (mode == 1 && stroking) { if (CellAt(pos, out var c)) strokeEnd = c; ApplyStroke(strokeStart, strokeEnd); }
-            mode = 0; stroking = false;
+            if (mode == 1 && stroking)
+            {
+                Continue(pos);
+                if (Tool == LTool.Select) { if (dragPushed) Changed?.Invoke(); }
+                else ApplyStroke(strokeStart, strokeEnd, wStart, wEnd);
+            }
+            mode = 0; stroking = false; dragRef = PlacedRef.None;
         }
         private void CancelStroke() { mode = 0; stroking = false; }
 
@@ -260,6 +377,8 @@ namespace Pepeyo.Modding
         private void UpdateVisuals()
         {
             bool rectTool = Tool == LTool.Room || Tool == LTool.Erase;
+            visuals?.Face(Cam);
+            UpdateSelection();
             LInt2 a, b; bool show;
             if (stroking) { a = strokeStart; b = strokeEnd; show = true; }
             else if (Hover.HasValue && Tool != LTool.Point) { a = b = Hover.Value; show = true; }
@@ -273,11 +392,21 @@ namespace Pepeyo.Modding
                 previewRect.transform.position = new Vector3((x0 + x1 + 1) * s * 0.5f, 0.1f, (z0 + z1 + 1) * s * 0.5f);
                 previewRect.transform.rotation = Quaternion.Euler(90, 0, 0);
                 previewRect.transform.localScale = new Vector3((x1 - x0 + 1) * s, (z1 - z0 + 1) * s, 1);
-                var col = Tool == LTool.Erase || Tool == LTool.DeleteRoom ? new Color(1f, 0.1f, 0.1f, 0.45f) : new Color(1f, 0.9f, 0.1f, 0.45f);
+                var col = Tool == LTool.Erase || Tool == LTool.Delete ? new Color(1f, 0.1f, 0.1f, 0.45f) : new Color(1f, 0.9f, 0.1f, 0.45f);
                 previewRect.GetComponent<Renderer>().material.color = col;
             }
             markerGo.SetActive(Point.HasValue);
             if (Point.HasValue) { markerGo.transform.position = Point.Value + Vector3.up * 2f; markerGo.transform.localScale = Vector3.one * 3f; }
+        }
+        private void UpdateSelection()
+        {
+            bool show = false; Vector3 pos = default; Vector3 size = default;
+            if (Selected.Valid && LevelPlacement.Valid(Data, Selected)) { show = true; pos = LevelPlacement.PositionOf(Data, Selected); size = new Vector3(7, 7, 1); }
+            else if (SelectedRoom != 0) { show = false; }
+            selRect.SetActive(show);
+            if (!show) return;
+            selRect.transform.position = pos + Vector3.up * 0.3f; selRect.transform.rotation = Quaternion.Euler(90, 0, 0); selRect.transform.localScale = size;
+            selRect.GetComponent<Renderer>().material.color = new Color(1f, 0.55f, 0f, 0.6f);
         }
         private bool InBounds(LInt2 p) => LevelOps.InBounds(Data, p) || stroking;
 

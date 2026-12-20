@@ -144,7 +144,7 @@ namespace Pepeyo.Modding
             Logic.ResetGameState(); nextScan = 0f;
             if (!MapEditorSession.Active) EnsurePlayerId();
             // runs before any Start(), so moved NPCs/objects begin the game in their new place
-            if (!MapEditorSession.Active) MapPatcher.Apply(mapPatches.FindAll(p => p.scene == s.name), null, true);
+            if (!MapEditorSession.Active && !LevelPlaySession.Active) MapPatcher.Apply(mapPatches.FindAll(p => p.scene == s.name), null, true);
         }
 
         /// <summary>Gives the player the stable id "Player", so mods can tune walk speed, stamina and so on.</summary>

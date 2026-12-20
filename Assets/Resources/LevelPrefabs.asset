@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6a2f0c1d9e3b4a7c8d5e1f0a2b3c4d5e, type: 3}
+  m_Name: LevelPrefabs
+  m_EditorClassIdentifier: 
+  entries:
+  - id: Pickup_AlarmClock
+    prefab: {fileID: 1050101611551621, guid: 2cfb6d715e8f452479282451b24ac7c0, type: 3}
+  - id: Pickup_BigBoots
+    prefab: {fileID: 1699191372520258, guid: df2778bae5a60d74ca492cdbc30048a5, type: 3}
+  - id: Pickup_BSODA
+    prefab: {fileID: 1183066830233324, guid: 8598ab625bfbd1742b54efa4d58b81e0, type: 3}
+  - id: Pickup_EnergyFlavoredZestyBar
+    prefab: {fileID: 1220775593040772, guid: 2a79d337f94df824baec236cf95cb0ae, type: 3}
+  - id: Pickup_Key
+    prefab: {fileID: 1642303022020843, guid: a7b4aa396a7a8a946b6e715f182b4fe8, type: 3}
+  - id: Pickup_Quarter
+    prefab: {fileID: 1435548911580699, guid: 2efb17da46de8df4385f957037f709af, type: 3}
+  - id: Pickup_SafetyScissors
+    prefab: {fileID: 1682198798334170, guid: 41fd87e5016353b4fa409ed54efbe2c2, type: 3}
+  - id: Pickup_Tape
+    prefab: {fileID: 1013558394330483, guid: 896d48d0f10b8fd4ebd1fc897b299e6e, type: 3}
+  - id: Pickup_Teleporter
+    prefab: {fileID: 2408122558392140800, guid: d51aef2f84353fb4c8f3ece1ef7560b5, type: 3}
+  - id: Pickup_WD-3D
+    prefab: {fileID: 1437649078595944, guid: 864c8c7fc4eb5044cb7c15bd16b33888, type: 3}
+  - id: Pickup_YellowDoorLock
+    prefab: {fileID: 1048909332489718, guid: f8a2cd4336a708c43b81bbf6949b5d8a, type: 3}

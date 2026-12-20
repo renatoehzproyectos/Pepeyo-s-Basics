@@ -37,6 +37,22 @@ namespace Pepeyo.Modding.EditorTools
             EditorUtility.SetDirty(lib); AssetDatabase.SaveAssets();
             Debug.Log("[LevelEditor] Material library: " + lib.entries.Count + " materials.");
         }
+
+        [MenuItem("Pepeyo/Level Editor/Rebuild Prefab Library")]
+        public static void RebuildPrefabs()
+        {
+            const string path = "Assets/Resources/LevelPrefabs.asset";
+            var lib = AssetDatabase.LoadAssetAtPath<LevelPrefabLibrary>(path);
+            if (lib == null) { lib = ScriptableObject.CreateInstance<LevelPrefabLibrary>(); AssetDatabase.CreateAsset(lib, path); }
+            lib.entries.Clear();
+            foreach (var f in Directory.GetFiles("Assets/PrefabInstance/Pickup", "*.prefab"))
+            {
+                var g = AssetDatabase.LoadAssetAtPath<GameObject>(f.Replace('\\', '/'));
+                if (g != null) lib.entries.Add(new LevelPrefabLibrary.Entry { id = g.name, prefab = g });
+            }
+            EditorUtility.SetDirty(lib); AssetDatabase.SaveAssets();
+            Debug.Log("[LevelEditor] Prefab library: " + lib.entries.Count + " prefabs.");
+        }
     }
 }
 #endif

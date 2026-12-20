@@ -23,7 +23,22 @@ Objetivo: hacer mapas en Pepeyo se sienta igual que en LevelStudio. Convive con 
 - `MapEditorSession` ahora abre el Level Editor (el Studio, MobileControls y ModRuntime no cambian). El Map Editor antiguo
   (`MapEditorController/UI`) fue eliminado; `MapPatcher` se queda para que los mods viejos con `mapPatches` sigan funcionando.
 
-## Siguientes fases
-- C: puertas, ventanas, objetos, items, NPCs, notebooks, luces, posters, salida/spawn.
-- D: selector, flechas de mover, borrar, deshacer/rehacer, guardar/cargar, boton PLAY, UI identica a LevelStudio (iconos y barras).
-- E: estructuras avanzadas y ajustes de nivel/eventos.
+## Fase C - Contenido (HECHA)
+- `LevelContent`: catalogo de lo que se puede colocar. Categorias (columna izquierda): RM salas, DR puertas (puerta, puerta de facultad, puerta batiente, ventana, salida EX, inicio del jugador SP),
+  IT items (los 11 del juego + punto de item aleatorio), NB notebooks, NPC personajes (Baldi, Principal, Playtime, Arts & Crafters, Gotta Sweep, 1st Prize, Bully), OBJ objetos (locker, escritorios, silla, mesa, maquinas).
+- `LevelPlacement`: colocar / elegir / mover / rotar / borrar, con las mismas reglas de LevelStudio (puertas entre dos salas, salidas en el muro exterior del hall, un personaje de cada tipo, etc).
+- `LevelVisuals`: lo que se ve en el editor (sprites del Asset Library cuando existen; cajas de color si no).
+- `LevelPrefabLibrary` + `Resources/LevelPrefabs.asset`: prefabs de los 11 pickups (menu `Pepeyo > Level Editor > Rebuild Prefab Library`).
+- Las ventanas y los posters se dibujan en el `LevelBuilder` (muro con material Window / de poster); puertas y salidas dejan el muro abierto.
+
+## Fase D - Edicion + PLAY (HECHA)
+- Herramientas: SEL (elegir y arrastrar para mover), X (borrar celdas), DEL (borrar objeto o sala), ROT (rotar lo elegido o lo que vas a colocar), DEL SEL, PT (punto del Logic Creator),
+  TOP / RST (camara), CEIL (techo), SET (tamano del nivel), panel de sala (textura de suelo / pared / techo con < >), UNDO / REDO, LOAD (recargar del mod), SAVE, BACK.
+- PLAY: carga la escena School, quita el edificio original y construye el nivel; clona las puertas, notebooks, muebles y salidas de la propia escuela, hornea un NavMesh en runtime para los NPC,
+  coloca al jugador / NPC / items, y `GameControllerScript.requiredNotebooks` pasa a ser la cantidad de notebooks del nivel (antes era fijo 7). Boton EDITOR (F2) para volver.
+- Reglas del juego: hace falta al menos 1 salida y el inicio del jugador. Baldi es obligatorio (si no pones uno, aparece en el hall mas lejano). Los NPC que no coloques no aparecen.
+
+## Pendiente / ideas
+- Luces y posters como herramientas del editor (el modelo y el builder ya los soportan).
+- Estructuras avanzadas y eventos aleatorios de LevelStudio (teletransportadores, ventilas, palancas).
+- Iconos finales en las fichas (ahora marcos de colores + texto, y sprites del Asset Library en items / notebooks / NPC).

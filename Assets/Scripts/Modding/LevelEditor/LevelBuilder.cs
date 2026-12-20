@@ -19,6 +19,9 @@ namespace Pepeyo.Modding
         private readonly Dictionary<int, GameObject> chunks = new Dictionary<int, GameObject>();
         private readonly HashSet<int> dirty = new HashSet<int>();
         private static Material fallback;
+        private readonly Dictionary<int, string> edges = new Dictionary<int, string>();
+        private bool edgesStale = true;
+        public static int EdgeKey(int x, int z, int dir) => (x * 1000 + z) * 4 + dir;
 
         public LevelBuilder(LevelData data, Transform root, bool colliders)
         {
@@ -30,7 +33,23 @@ namespace Pepeyo.Modding
         private int ChunksZ => (d.sizeZ + Chunk - 1) / Chunk;
         private int Key(int cx, int cz) => cx * 1000 + cz;
 
-        public void BuildAll() { for (int cx = 0; cx < ChunksX; cx++) for (int cz = 0; cz < ChunksZ; cz++) Rebuild(cx, cz); }
+        /// <summary>Walls that are open (doors, exits) or replaced (windows, posters). Both cells that share an edge get the same entry.</summary>
+        private void BuildEdges()
+        {
+            edges.Clear();
+            void Both(LInt2 p, LDir dir, string v)
+            {
+                int k = (int)dir; if (k > 3) return;
+                edges[EdgeKey(p.x, p.z, k)] = v;
+                var n = p + LevelOps.DirVec[k]; edges[EdgeKey(n.x, n.z, (k + 2) % 4)] = v;
+            }
+            foreach (var po in d.posters) if (!string.IsNullOrEmpty(po.prefab)) Both(po.position, po.direction, po.prefab);
+            foreach (var w in d.windows) Both(w.position, w.direction, "window");
+            foreach (var o in d.doors) Both(o.position, o.direction, "open");
+            foreach (var e in d.exits) { int k = (int)e.direction; if (k <= 3) edges[EdgeKey(e.position.x, e.position.z, k)] = "open"; }
+        }
+
+        public void BuildAll() { edgesStale = true; for (int cx = 0; cx < ChunksX; cx++) for (int cz = 0; cz < ChunksZ; cz++) Rebuild(cx, cz); }
 
         /// <summary>Mark the cell and its neighbours (their walls depend on it) for rebuilding.</summary>
         public void MarkDirty(LInt2 c)
@@ -47,11 +66,12 @@ namespace Pepeyo.Modding
             for (int x = Mathf.Min(a.x, b.x) - 1; x <= Mathf.Max(a.x, b.x) + 1; x += Chunk) for (int z = Mathf.Min(a.z, b.z) - 1; z <= Mathf.Max(a.z, b.z) + 1; z += Chunk) MarkDirty(new LInt2(x, z));
             MarkDirty(new LInt2(Mathf.Max(a.x, b.x), Mathf.Max(a.z, b.z))); MarkDirty(new LInt2(Mathf.Min(a.x, b.x), Mathf.Min(a.z, b.z)));
         }
-        public void MarkAllDirty() { for (int cx = 0; cx < ChunksX; cx++) for (int cz = 0; cz < ChunksZ; cz++) dirty.Add(Key(cx, cz)); }
+        public void MarkAllDirty() { edgesStale = true; for (int cx = 0; cx < ChunksX; cx++) for (int cz = 0; cz < ChunksZ; cz++) dirty.Add(Key(cx, cz)); }
 
         public void Flush()
         {
             if (dirty.Count == 0) return;
+            edgesStale = true;
             foreach (var k in new List<int>(dirty)) Rebuild(k / 1000, k % 1000);
             dirty.Clear();
         }
@@ -74,6 +94,7 @@ namespace Pepeyo.Modding
             var go = new GameObject("Chunk_" + cx + "_" + cz); go.transform.SetParent(Root, false); chunks[key] = go;
 
             var meshes = new Dictionary<string, MeshData>();
+            if (edgesStale) { BuildEdges(); edgesStale = false; }
             int x0 = cx * Chunk, z0 = cz * Chunk;
             for (int x = x0; x < Mathf.Min(x0 + Chunk, d.sizeX); x++)
                 for (int z = z0; z < Mathf.Min(z0 + Chunk, d.sizeZ); z++)
@@ -91,12 +112,21 @@ namespace Pepeyo.Modding
                     }
                     var w = (LWall)d.walls[LevelOps.Index(d, x, z)];
                     if (w == LWall.None) continue;
-                    var wm = Get(meshes, "wall", LevelCatalog.Resolve(room, "wall"), true);
-                    // each wall faces into its own cell
-                    if ((w & LWall.North) != 0) Quad(wm, new Vector3(ox, 0, oz + s), new Vector3(ox, Height, oz + s), new Vector3(ox + s, Height, oz + s), new Vector3(ox + s, 0, oz + s), Vector3.back);
-                    if ((w & LWall.South) != 0) Quad(wm, new Vector3(ox, 0, oz), new Vector3(ox, Height, oz), new Vector3(ox + s, Height, oz), new Vector3(ox + s, 0, oz), Vector3.forward);
-                    if ((w & LWall.East) != 0) Quad(wm, new Vector3(ox + s, 0, oz), new Vector3(ox + s, Height, oz), new Vector3(ox + s, Height, oz + s), new Vector3(ox + s, 0, oz + s), Vector3.left);
-                    if ((w & LWall.West) != 0) Quad(wm, new Vector3(ox, 0, oz), new Vector3(ox, Height, oz), new Vector3(ox, Height, oz + s), new Vector3(ox, 0, oz + s), Vector3.right);
+                    for (int k = 0; k < 4; k++)
+                    {
+                        if (((int)w & (1 << k)) == 0) continue;
+                        edges.TryGetValue(EdgeKey(x, z, k), out var ov);
+                        if (ov == "open") continue;                                   // a door or exit stands here
+                        MeshData wm = ov == null ? Get(meshes, "wall", LevelCatalog.Resolve(room, "wall"), true)
+                                                 : Get(meshes, ov.StartsWith("window") ? "wall" : "decor", ov.StartsWith("window") ? "Window" : ov, true);
+                        switch (k)
+                        {
+                            case 0: Quad(wm, new Vector3(ox, 0, oz + s), new Vector3(ox, Height, oz + s), new Vector3(ox + s, Height, oz + s), new Vector3(ox + s, 0, oz + s), Vector3.back); break;
+                            case 1: Quad(wm, new Vector3(ox + s, 0, oz), new Vector3(ox + s, Height, oz), new Vector3(ox + s, Height, oz + s), new Vector3(ox + s, 0, oz + s), Vector3.left); break;
+                            case 2: Quad(wm, new Vector3(ox, 0, oz), new Vector3(ox, Height, oz), new Vector3(ox + s, Height, oz), new Vector3(ox + s, 0, oz), Vector3.forward); break;
+                            default: Quad(wm, new Vector3(ox, 0, oz), new Vector3(ox, Height, oz), new Vector3(ox, Height, oz + s), new Vector3(ox, 0, oz + s), Vector3.right); break;
+                        }
+                    }
                 }
 
             foreach (var kv in meshes)

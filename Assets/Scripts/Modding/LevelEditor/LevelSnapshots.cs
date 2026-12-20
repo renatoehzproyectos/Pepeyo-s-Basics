@@ -13,6 +13,8 @@ namespace Pepeyo.Modding
 
         public void Push(LevelData d) { undo.Add(JsonUtility.ToJson(d)); if (undo.Count > Max) undo.RemoveAt(0); redo.Clear(); }
 
+        public void DropLast() { if (undo.Count > 0) undo.RemoveAt(undo.Count - 1); }
+
         public LevelData Undo(LevelData current)
         {
             if (undo.Count == 0) return null;
