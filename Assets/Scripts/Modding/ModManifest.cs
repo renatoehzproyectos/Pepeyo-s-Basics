@@ -7,7 +7,7 @@ namespace Pepeyo.Modding
     [Serializable]
     public class ModManifest
     {
-        public int formatVersion = 2;     // 1 = sprites/properties/entities/logic/map (old mods still load), 2 = + sounds, new events/conditions/actions
+        public int formatVersion = 3;     // 3 = + levels. 1 = sprites/properties/entities/logic/map (old mods still load), 2 = + sounds, new events/conditions/actions
         public string id;                 // [a-z0-9_-]{3,40}
         public string name;
         public string version = "1.0.0";
@@ -20,6 +20,7 @@ namespace Pepeyo.Modding
         public EntityDef[] entities = new EntityDef[0];                        // new entities (duplicates of existing ones)
         public LogicRule[] logic = new LogicRule[0];                           // event -> conditions -> actions
         public MapPatch[] mapPatches = new MapPatch[0];                        // changes to the school map (Map Editor)
+        public LevelData[] levels = new LevelData[0];                          // levels built from scratch (Level Editor, port of LevelStudio)
     }
 
     [Serializable]

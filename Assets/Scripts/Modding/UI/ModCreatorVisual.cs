@@ -21,7 +21,7 @@ namespace Pepeyo.Modding.UI
         private readonly List<Sprite> thumbSprites = new List<Sprite>();
 
         private static readonly string[] RailNames = { "ENTITIES", "RULES", "MAP", "FINISH" };
-        private static readonly string[] RailIcons = { "head", "rule", "map", "check" };
+        private static readonly string[] RailIcons = { "npc_baldi", "rule", "map", "check" };
         private const int TilesPerPage = 22;
 
         // ============================================================ frame
@@ -83,6 +83,7 @@ namespace Pepeyo.Modding.UI
         {
             var def = OwnDef(id);
             if (def != null && def.spriteOverrides != null && def.spriteOverrides.Length > 0) { var s = ModPng(def.spriteOverrides[0].file); if (s != null) return s; }
+            var studio = VisualKit.StudioIcon(RootOf(id)); if (studio != null) return studio;
             var ce = AssetCatalog.Entity(RootOf(id));
             if (ce != null && ce.sprites != null) foreach (var n in ce.sprites) { var s = SpriteByName(n); if (s != null) return s; }
             return VisualKit.Glyph(id == LogicSchema.PlayerId ? "person" : LogicSchema.IsObject(RootOf(id)) ? "door" : "head");
@@ -141,7 +142,7 @@ namespace Pepeyo.Modding.UI
                     own ? VisualKit.Glyph("copy") : null, 16);
             }
             if (!vObjects) Tile(g, "plus", "NEW COPY", "b", () => Pick("Copy which character?", LogicSchema.BaseEntities, Who, b => { sheetEntity = b; CopyFlow(b); }, EntityThumb));
-            Tile(g, vObjects ? "head" : "door", vObjects ? "CHARACTERS" : "OBJECTS", "b", () => { vObjects = !vObjects; sheetEntity = null; Rebuild(); });
+            Tile(g, vObjects ? "npc_baldi" : "door_standard", vObjects ? "CHARACTERS" : "OBJECTS", "b", () => { vObjects = !vObjects; sheetEntity = null; Rebuild(); });
             if (sheetEntity == null) { Line(l, "Tap a face to see its sprites, sounds and properties.", null); return; }
 
             var id = sheetEntity; var def = OwnDef(id); var baseId = RootOf(id); var ce = AssetCatalog.Entity(baseId);
@@ -304,7 +305,7 @@ namespace Pepeyo.Modding.UI
                 Tile(g, "rule", string.IsNullOrEmpty(r.name) ? r.id : r.name, "n", () => OpenRuleInAdvanced(rr.id), r.enabled ? null : "undo", 14);
             }
             Tile(g, "bolt", "WHEN... CHANGE IT", "b", () => QuickRule(id, false), null, 15);
-            if (isCopy) Tile(g, "spawn", "WHEN... APPEAR", "b", () => QuickRule(id, true), null, 15);
+            if (isCopy) Tile(g, "spawnpoint_tool", "WHEN... APPEAR", "b", () => QuickRule(id, true), null, 15);
         }
 
         // ============================================================ RULES page (blocks editor comes next; for now each rule is a card)
@@ -382,12 +383,12 @@ namespace Pepeyo.Modding.UI
         private static string EventGlyph(string ev)
         {
             var e = (ev ?? "").ToLowerInvariant();
-            if (e.Contains("notebook")) return "notebook";
-            if (e.Contains("door")) return "door";
-            if (e.Contains("start")) return "play";
-            if (e.Contains("spoop") || e.Contains("chase") || e.Contains("baldi")) return "head";
-            if (e.Contains("item")) return "star";
-            if (e.Contains("timer")) return "gear";
+            if (e.Contains("notebook")) return "activity_notebook";
+            if (e.Contains("door")) return "door_standard";
+            if (e.Contains("start")) return "ui_play";
+            if (e.Contains("spoop") || e.Contains("chase") || e.Contains("baldi")) return "npc_baldi";
+            if (e.Contains("item")) return "itemspawn";
+            if (e.Contains("timer")) return "ui_settings";
             return "bolt";
         }
 
@@ -428,7 +429,7 @@ namespace Pepeyo.Modding.UI
             {
                 var id = Slug(name); var r = ModStore.Create(id, name.Trim()); Say(r.Message); if (r.Ok) OpenMod(id);
             }));
-            Tile(g, "head", "FROM A CHARACTER", "b", () => Pick("Which character?", LogicSchema.BaseEntities, s2 => s2, id =>
+            Tile(g, "npc_baldi", "FROM A CHARACTER", "b", () => Pick("Which character?", LogicSchema.BaseEntities, s2 => s2, id =>
             {
                 var ent = AssetCatalog.Entity(id); var r = ModStore.CreateEntityTemplate(ent); Say(r.Message);
                 if (r.Ok) OpenMod(r.ModId); else ShowModList();

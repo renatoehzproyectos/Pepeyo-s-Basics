@@ -1,0 +1,132 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f1e0a2b7c3d4e6f8a9b0c1d2e3f4a5b, type: 3}
+  m_Name: LevelMaterials
+  m_EditorClassIdentifier: 
+  entries:
+  - id: Carpet
+    kind: floor
+    material: {fileID: 2100000, guid: 8f7c1dab8678c924c87938ba1f000b83, type: 2}
+  - id: Dark_TileFloor
+    kind: floor
+    material: {fileID: 2100000, guid: 75358c41bfa92e14481b19042c297b83, type: 2}
+  - id: TileFloor
+    kind: floor
+    material: {fileID: 2100000, guid: 9fc79ee8f847218469103e712783535b, type: 2}
+  - id: BlackCeiling
+    kind: ceiling
+    material: {fileID: 2100000, guid: 470fdf1b5a71cce4fae87fe1731bdab6, type: 2}
+  - id: Ceiling
+    kind: ceiling
+    material: {fileID: 2100000, guid: c816aa729b2626c4db77487f9ef82aa5, type: 2}
+  - id: Dark_Ceiling
+    kind: ceiling
+    material: {fileID: 2100000, guid: 1ec8ffa6f3c702c418366ab087fa7050, type: 2}
+  - id: Dark_WhiteBrickWall
+    kind: wall
+    material: {fileID: 2100000, guid: ed3a1cc1d3b0add4797bf5ea7c9248fe, type: 2}
+  - id: Dark_Window
+    kind: wall
+    material: {fileID: 2100000, guid: 040e2926de3bd074daf747782a4379a0, type: 2}
+  - id: WallFade
+    kind: wall
+    material: {fileID: 2100000, guid: 538a7ab2825b2db48bcc45a398692b1f, type: 2}
+  - id: White
+    kind: wall
+    material: {fileID: 2100000, guid: aadf873cc67768a46abf875ce2ea7bc0, type: 2}
+  - id: WhiteBrickWall
+    kind: wall
+    material: {fileID: 2100000, guid: 65683666e2ac4cd479f3c4ad90174ae4, type: 2}
+  - id: WhiteBrickWallThin
+    kind: wall
+    material: {fileID: 2100000, guid: c4e2f71595897ef46a9e913a26b2140a, type: 2}
+  - id: Window
+    kind: wall
+    material: {fileID: 2100000, guid: 178f988607b0b9341ab9de1f895e9b87, type: 2}
+  - id: secretwall
+    kind: wall
+    material: {fileID: 2100000, guid: 39f73fafac6b6334e8a8c553ee44f06a, type: 2}
+  - id: 99
+    kind: decor
+    material: {fileID: 2100000, guid: 87fdaa36b95048f4cb6acb62f8eed07d, type: 2}
+  - id: BaldisBlackboard
+    kind: decor
+    material: {fileID: 2100000, guid: 4f8e43701aa199540a1ad4167582f3d3, type: 2}
+  - id: Cheese
+    kind: decor
+    material: {fileID: 2100000, guid: 9f49727a49e84954e8f6ee30c6e83f43, type: 2}
+  - id: Homestar
+    kind: decor
+    material: {fileID: 2100000, guid: 8a503188d2863cf4a81fcb0d7df2e2c9, type: 2}
+  - id: Lore
+    kind: decor
+    material: {fileID: 2100000, guid: 31c597431f720184e85b5b53471b43a5, type: 2}
+  - id: Math
+    kind: decor
+    material: {fileID: 2100000, guid: 5d1629e2391d1e249ab424f039cd19d2, type: 2}
+  - id: dab
+    kind: decor
+    material: {fileID: 2100000, guid: 6f6a0ce6605764b47a669e00d4a2c827, type: 2}
+  - id: g
+    kind: decor
+    material: {fileID: 2100000, guid: dca14ddf8bd66524895867305416548f, type: 2}
+  - id: sorry2
+    kind: decor
+    material: {fileID: 2100000, guid: ea23f1a887174914481af9a288f34a6d, type: 2}
+  - id: world
+    kind: decor
+    material: {fileID: 2100000, guid: 8bd404bdd70ac8f43ae57626efc8f920, type: 2}
+  - id: wow
+    kind: decor
+    material: {fileID: 2100000, guid: c4a462c99db8e0d4495b04f935d7e5cf, type: 2}
+  - id: BootsPoster
+    kind: decor
+    material: {fileID: 2100000, guid: 655a91113cb661147a4c62e57997aba4, type: 2}
+  - id: PhonePoster
+    kind: decor
+    material: {fileID: 2100000, guid: 40fc49cd61952af4cadc187546cfbbc9, type: 2}
+  - id: SchoolAttention
+    kind: decor
+    material: {fileID: 2100000, guid: 0b0ab498611a4a6468c0775598e303c0, type: 2}
+  - id: SchoolRulesPoster
+    kind: decor
+    material: {fileID: 2100000, guid: be61bdffd85a6674f924d4e10d502d5b, type: 2}
+  - id: ScissorsPoster
+    kind: decor
+    material: {fileID: 2100000, guid: 87c324934505ecc499c20870d8ad3c9c, type: 2}
+  - id: WD_NoSqueePoster
+    kind: decor
+    material: {fileID: 2100000, guid: 8b2ba397959ce4a44893babc692ff7a2, type: 2}
+  - id: recyclefood
+    kind: decor
+    material: {fileID: 2100000, guid: 0beda9b400aad594d8f70185206fc8d1, type: 2}
+  - id: what
+    kind: decor
+    material: {fileID: 2100000, guid: 055d83c8be0bb5f44893fa9ec856d74b, type: 2}
+  - id: BaldiDoor
+    kind: door
+    material: {fileID: 2100000, guid: a940b83d5189dbd44acd9b89089afc59, type: 2}
+  - id: BaldiDoorOpen
+    kind: door
+    material: {fileID: 2100000, guid: cf89d7991ff8a614db13a67b4dbfdbbd, type: 2}
+  - id: Door_0
+    kind: door
+    material: {fileID: 2100000, guid: e55826bab1be604418b6af4fec35d2f0, type: 2}
+  - id: Door_80
+    kind: door
+    material: {fileID: 2100000, guid: f6c8582af20cde3468a747491ae93126, type: 2}
+  - id: FacultyDoor_0
+    kind: door
+    material: {fileID: 2100000, guid: d5ecd03cdd086ad4890dda169450dcfa, type: 2}
+  - id: FacultyDoor_80
+    kind: door
+    material: {fileID: 2100000, guid: 6c66fc8a05de7204590b455010fcc639, type: 2}

@@ -10,7 +10,7 @@ namespace Pepeyo.Modding
     {
         public static readonly Regex IdRegex = new Regex("^[a-z0-9_-]{3,40}$");
         public static readonly Regex EntityIdRegex = new Regex("^[A-Za-z][A-Za-z0-9_]{1,39}$");
-        public const int MaxEntities = 64, MaxRules = 128, MaxConditions = 8, MaxActions = 32, MaxSpritesPerEntity = 256, MaxPatches = 512,
+        public const int MaxEntities = 64, MaxRules = 128, MaxConditions = 8, MaxActions = 32, MaxSpritesPerEntity = 256, MaxPatches = 512, MaxLevels = 8,
             MaxGlobalSprites = 1024, MaxGlobalSounds = 512, MaxProperties = 1024, MaxText = 300;
 
         public static string Check(ModManifest m, Func<string, bool> fileExists)
@@ -46,6 +46,9 @@ namespace Pepeyo.Modding
                 foreach (var p in e.propertyOverrides ?? new PropertyOverride[0])
                     if (p == null || string.IsNullOrEmpty(p.key) || p.key.Length > 80 || Long(p.value, 200)) return "Entity " + e.id + ": invalid property change.";
             }
+            var lvls = m.levels ?? new LevelData[0];
+            if (lvls.Length > MaxLevels) return "Too many levels (max " + MaxLevels + ").";
+            foreach (var lv in lvls) { var le = LevelOps.Validate(lv); if (le != null) return "Level \"" + (lv?.title ?? "?") + "\": " + le; }
             var patches = m.mapPatches ?? new MapPatch[0];
             if (patches.Length > MaxPatches) return "Too many map changes (max " + MaxPatches + ").";
             foreach (var mp in patches)

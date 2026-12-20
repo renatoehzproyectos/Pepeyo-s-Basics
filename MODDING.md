@@ -45,7 +45,7 @@ Al abrir un mod ahora ves un **riel de iconos** a la izquierda y páginas hechas
 - **MAP**: abre el editor de mapa y lista los cambios del mod.
 - **FINISH**: ON/OFF, exportar .zip, copiar, borrar, nombre/versión/autor/descripción y la revisión de errores.
 - **Modo experto (texto)**: ya no está en el riel; solo se entra desde FINISH > EXPERT TEXT MODE (o al abrir una regla). En su barra superior hay una pestaña **VISUAL** para volver.
-Los iconos son PNG de 128 px en `Assets/Resources/ModIcons/` (se pueden reemplazar por otros del mismo nombre). Código: `UI/VisualKit.cs` (fichas y marcos) y `UI/ModCreatorVisual.cs` (páginas).
+Los personajes y objetos usan los iconos de **PlusLevelStudio** (`Assets/Resources/ModIcons/Studio/`, 190+ PNG de 32 px; ver `CREDITS.txt`: pedir permiso a los autores antes de publicar). Los demás iconos son PNG de 128 px en `Assets/Resources/ModIcons/` (se pueden reemplazar por otros del mismo nombre). Código: `UI/VisualKit.cs` (fichas y marcos) y `UI/ModCreatorVisual.cs` (páginas).
 
 ## Ficha por entidad (ENTITIES > Sheet) – Fase 1
 Eliges una entidad (Baldi, Player, una puerta, una copia tuya…) y en una sola pantalla tienes:

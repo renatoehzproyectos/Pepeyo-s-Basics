@@ -54,7 +54,7 @@ namespace Pepeyo.Modding.UI
         }
 
         // ====================================================================== layout
-        private static readonly string[] TabIcons = { "head", "door", "picture", "speaker", "gear" };
+        private static readonly string[] TabIcons = { "npc_baldi", "door_standard", "picture", "speaker", "gear" };
 
         private GameObject T(Transform g, Sprite icon, string label, string frame, Action click, Sprite badge = null, int size = 14) =>
             VisualKit.Tile(g, skin.font, icon, label, frame, click, badge, size);
@@ -63,6 +63,7 @@ namespace Pepeyo.Modding.UI
 
         private Sprite EntityIcon(CatalogEntity e)
         {
+            var studio = VisualKit.StudioIcon(e.id); if (studio != null) return studio;
             if (AssetCatalog.HasPreviews && e.sprites != null) foreach (var n in e.sprites) { var sp = SpriteByName(n); if (sp != null) return sp; }
             return VisualKit.Glyph(e.isEntity ? "head" : "door");
         }

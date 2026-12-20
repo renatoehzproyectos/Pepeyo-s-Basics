@@ -101,3 +101,7 @@ Pendiente: editor de reglas por bloques, editor de mapa con paleta de iconos, li
 - Scroll: `ScrollKeep` (VisualKit.cs) recuerda la posición al reconstruir una pantalla tras un toque (Creator y Asset Library); solo vuelve arriba si cambia de página/entidad/pestaña.
 - Selectores en fichas (`DrawVisualPicker`), lista de mods en fichas (`VisModList`), Asset Library en fichas (`AssetLibraryUI` reescrita; tocar un sonido lo reproduce).
 - Se quitó ADVANCED del riel y la pestaña de texto "Sheet"; el modo texto queda en FINISH > EXPERT TEXT MODE hasta que existan el editor de reglas por bloques y el de mapa.
+
+---
+# Fase 6.2 – Iconos de PlusLevelStudio
+197 PNG en `Resources/ModIcons/Studio/` (+ .meta con filtro Point). `VisualKit.Glyph` busca primero en ModIcons y luego en Studio; `VisualKit.StudioIcon(id)` elige el icono de un personaje/objeto por su id (Baldi→npc_baldi, FirstPrize→npc_prize, puertas, cuadernos, casilleros...). Usado en fichas de entidades, rail, selectores y Asset Library.

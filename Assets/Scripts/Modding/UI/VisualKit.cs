@@ -44,10 +44,34 @@ namespace Pepeyo.Modding.UI
         {
             if (string.IsNullOrEmpty(name)) return null;
             if (glyphs.TryGetValue(name, out var cached) && cached != null) return cached;
-            var tex = Resources.Load<Texture2D>("ModIcons/" + name);
+            var tex = Resources.Load<Texture2D>("ModIcons/" + name) ?? Resources.Load<Texture2D>("ModIcons/Studio/" + name);
             if (tex == null) { glyphs[name] = null; return null; }
             var sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
             glyphs[name] = sp; return sp;
+        }
+
+        /// <summary>Picture from the Level Studio icon set (Resources/ModIcons/Studio) for a game entity or object id, or null.</summary>
+        public static Sprite StudioIcon(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            var sb = new System.Text.StringBuilder();
+            foreach (var ch in id.ToLowerInvariant()) if (char.IsLetterOrDigit(ch)) sb.Append(ch);
+            var k = sb.ToString(); if (k.Length == 0) return null;
+            if (k == "firstprize") k = "prize";
+            foreach (var pre in new[] { "npc_", "object_", "door_", "activity_", "light_", "window_", "structure_" })
+            { var s = Glyph(pre + k); if (s != null) return s; }
+            if (k.StartsWith("door")) return Glyph("door_standard");
+            if (k.Contains("notebook")) return Glyph("activity_notebook");
+            if (k.Contains("locker")) return Glyph("object_bluelocker");
+            if (k.Contains("light")) return Glyph("light");
+            if (k.Contains("window")) return Glyph("window_standard");
+            if (k.Contains("desk")) return Glyph("object_desk");
+            if (k.Contains("chair")) return Glyph("object_chair");
+            if (k.Contains("table")) return Glyph("object_cafeteriatable");
+            if (k.Contains("plant")) return Glyph("object_plant");
+            if (k.Contains("elevator") || k.Contains("exit")) return Glyph("exit_elevator");
+            if (k.Contains("vent")) return Glyph("structure_vent");
+            return null;
         }
 
         public static Sprite FromTexture(Texture2D tex) =>

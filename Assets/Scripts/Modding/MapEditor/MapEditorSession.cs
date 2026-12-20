@@ -3,10 +3,14 @@ using UnityEngine.SceneManagement;
 
 namespace Pepeyo.Modding
 {
-    /// <summary>State shared between the Studio (main menu) and the Map Editor (the School scene in editor mode).</summary>
+    /// <summary>
+    /// State shared between the Studio (main menu) and the Level Editor. The Level Editor replaced the old patch-based Map Editor:
+    /// the name stays so the Studio, the mobile controls and the mod runtime keep working unchanged.
+    /// </summary>
     public static class MapEditorSession
     {
-        public const string MapScene = "School";
+        public const string MapScene = "School";          // scene that map patches of old mods still target
+        public const string EditorScene = "LevelEditor";   // created at runtime, no scene asset needed
         public static bool Active;
         public static string ModId;
         public static string PickRuleId; public static int PickActionIndex = -1;   // set when the Logic Creator asked for coordinates
@@ -17,7 +21,11 @@ namespace Pepeyo.Modding
         {
             Active = true; ModId = modId; PickRuleId = pickRuleId; PickActionIndex = pickActionIndex;
             ReopenStudio = false;
-            SceneManager.LoadScene(MapScene);
+            var previous = SceneManager.GetActiveScene();
+            var s = SceneManager.CreateScene(EditorScene);
+            SceneManager.SetActiveScene(s);
+            LevelEditorController.Open(s);
+            if (previous.IsValid() && previous.isLoaded) SceneManager.UnloadSceneAsync(previous);
         }
 
         /// <summary>Back to the main menu, and reopen the Mod Creator where the person left it.</summary>

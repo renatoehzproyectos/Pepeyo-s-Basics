@@ -569,7 +569,7 @@ namespace Pepeyo.Modding.UI
                         float x, y, z; if (!ParseXYZ(v, out x, out y, out z)) { Say("Type three numbers, like: 5.87, 0, 4.22"); return; }
                         a.hasPosition = true; a.x = x; a.y = y; a.z = z; AddRule(r);
                     });
-                }, s2 => VisualKit.Glyph(s2 == "coords" ? "pencil" : s2 == "map" ? "map" : "head"));
+                }, s2 => VisualKit.Glyph(s2 == "coords" ? "spawnpoint_tool" : s2 == "map" ? "map" : "npc_baldi"));
         }
 
         private void BuildSheet(Transform l)

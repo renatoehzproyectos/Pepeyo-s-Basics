@@ -1,0 +1,5 @@
+Icons in this folder come from PlusLevelStudio (Baldi's Basics Plus level editor mod) by MTM101 / Rulerp:
+  Resources/mtm101.rulerp.baldiplus.levelstudio/UI/Editor/Tools/*.png  (npc_*, object_*, door_*, light_*, ...)
+  UI/Editor/{Save,Load,Play,Undo,Redo,Export,GlobalSettings}Button.png  (renamed ui_*.png)
+The uploaded repository has no license file. Many of these pictures show Baldi's Basics Plus in-game art (Basically Games).
+Before publishing the game, ask the authors for permission (or replace the icons) and keep this credit.
