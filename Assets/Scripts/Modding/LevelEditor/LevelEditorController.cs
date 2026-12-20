@@ -372,6 +372,7 @@ namespace Pepeyo.Modding
             mode = 0; stroking = false; dragRef = PlacedRef.None;
         }
         private void CancelStroke() { mode = 0; stroking = false; }
+        private LInt2 Clamp(LInt2 p) => new LInt2(Mathf.Clamp(p.x, 0, Data.sizeX - 1), Mathf.Clamp(p.z, 0, Data.sizeZ - 1));
 
         // ================================================================== visuals
         private void UpdateVisuals()
