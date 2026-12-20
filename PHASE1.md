@@ -89,3 +89,9 @@ Solo cambia `UI/ModCreatorUI.cs` (la categoría CHARACTERS pasa a ENTITIES y gan
 Una entidad elegida concentra copias (xN), sprites, sonidos, propiedades (con `max`/`inf`), reglas rápidas y activar/exportar.
 BuildSprites/BuildSounds aceptan un filtro por entidad; el formato de mod.json no cambia (los mods existentes funcionan igual).
 Pendiente (siguientes fases): evento "intento de abrir puerta", soda infinita (propiedad de ítems), reglas rápidas generales (mensaje, ítem), cambio de sprites en bloque.
+
+---
+# Fase 6 – Modo visual (riel de iconos y fichas)
+Nuevos: `UI/VisualKit.cs`, `UI/ModCreatorVisual.cs` (ModCreatorUI ahora es `partial`), 29 iconos en `Resources/ModIcons/`.
+ModCreatorUI: abre en modo visual salvo cuando se vuelve del Map Editor o de una regla; la pestaña "VISUAL" y el icono ADVANCED alternan entre ambos modos.
+Pendiente: editor de reglas por bloques, editor de mapa con paleta de iconos, lista de mods visual, reglas rápidas generales.

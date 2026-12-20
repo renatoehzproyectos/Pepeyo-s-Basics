@@ -13,11 +13,12 @@ namespace Pepeyo.Modding.UI
     /// Everything is chosen from searchable lists (no blind cycling), every change is validated and written to mod.json at once,
     /// and PNG / WAV files can be imported from the device or copied from the game's own assets.
     /// </summary>
-    public class ModCreatorUI : MonoBehaviour
+    public partial class ModCreatorUI : MonoBehaviour
     {
         public const string ObjectName = "PepeyoModCreator";
 
         private static readonly string[] CatNames = { "INFO", "ASSETS", "ENTITIES", "WORLD", "LOGIC", "FINISH" };
+        private static readonly string[] CatNamesPlus = { "INFO", "ASSETS", "ENTITIES", "WORLD", "LOGIC", "FINISH", "VISUAL" };
         private static readonly string[][] SubNames =
         {
             new[] { "Details", "Dependencies" }, new[] { "Sprites", "Sounds", "Library" }, new[] { "Sheet", "Copies", "Tuning" },
@@ -69,6 +70,7 @@ namespace Pepeyo.Modding.UI
             catBar = NewRect("Categories", 0.03f, 0.925f, 0.97f, 0.995f);
             subBar = NewRect("SubTabs", 0.03f, 0.855f, 0.97f, 0.925f);
             body = NewRect("Body", 0.03f, 0.13f, 0.97f, 0.85f);
+            rail = NewRect("Rail", 0.01f, 0.13f, 0.145f, 0.995f);
             status = Place(StudioKit.MakeText(transform, skin.font, "", 22, TextAnchor.MiddleLeft), 0.24f, 0.01f, 0.97f, 0.12f);
             var back = new GameObject("Back", typeof(RectTransform), typeof(Image), typeof(Button));
             back.transform.SetParent(transform, false);
@@ -94,6 +96,7 @@ namespace Pepeyo.Modding.UI
         // ============================================================ mod list
         public void ShowModList()
         {
+            ApplyLayout(false);
             modId = null; m = null; picker = null; Say(""); Clear(catBar); Clear(subBar);
             var list = NewList();
             Heading(list, "Your mods");
@@ -122,7 +125,7 @@ namespace Pepeyo.Modding.UI
         {
             var mod = ModStore.List().Find(x => x.Manifest.id == id); if (mod == null) return;
             modId = id; m = mod.Manifest; picker = null; selEntity = null; sheetEntity = pendTarget = null; selRule = ruleId; selAsset = null; selCond = selAct = -1; deleteArmed = false;
-            cat = 0; sub = 0; Say("");
+            cat = 0; sub = 0; Say(""); visual = tabName == null && ruleId == null; vPage = 0; vObjects = false; delArm = null;
             switch (tabName)
             {
                 case "Entities": cat = 2; break;
@@ -137,7 +140,9 @@ namespace Pepeyo.Modding.UI
         {
             if (m == null) { ShowModList(); return; }
             title.text = m.name;
-            DrawBar(catBar, CatNames, cat, 26, i => { cat = i; sub = 0; picker = null; selAsset = null; Say(""); Rebuild(); });
+            if (visual) { RebuildVisual(); return; }
+            ApplyLayout(false);
+            DrawBar(catBar, CatNamesPlus, cat, 24, i => { picker = null; selAsset = null; Say(""); if (i >= CatNames.Length) { visual = true; Rebuild(); return; } cat = i; sub = 0; Rebuild(); });
             DrawBar(subBar, SubNames[cat], sub, 22, i => { sub = i; picker = null; selAsset = null; Say(""); Rebuild(); });
             var l = NewList();
             if (picker != null) { DrawPicker(l); return; }
@@ -1163,7 +1168,7 @@ namespace Pepeyo.Modding.UI
         private static string Size(long bytes) => bytes >= 1048576 ? (bytes / 1048576f).ToString("0.0") + " MB" : Mathf.Max(1, (int)(bytes / 1024)) + " KB";
 
         // ============================================================ layout helpers
-        private void ClearThumbs() { foreach (var t in thumbs) if (t != null) Destroy(t); thumbs.Clear(); }
+        private void ClearThumbs() { foreach (var t in thumbs) if (t != null) Destroy(t); thumbs.Clear(); foreach (var sp in thumbSprites) if (sp != null) Destroy(sp); thumbSprites.Clear(); }
 
         private Transform NewList()
         {

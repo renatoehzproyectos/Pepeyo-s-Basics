@@ -37,6 +37,15 @@ Los mods del formato 1 siguen funcionando sin cambios.
 ```
 `target` es el nombre original del sprite/clip (míralo en la Asset Library). Los reemplazos de sprites conservan el tamaño en pantalla y las animaciones.
 
+## Modo visual del Creator (Fase 2)
+Al abrir un mod ahora ves un **riel de iconos** a la izquierda y páginas hechas de **fichas con imagen**:
+- **ENTITIES**: eliges una cara (personaje, tus copias, o OBJECTS para puertas/cuadernos…). Debajo salen sus acciones (COPY IT / DELETE COPY), sus **sprites** como miniaturas (toca uno → REPLACE WITH MY PNG / EXPORT / BACK TO ORIGINAL), sus **sonidos** (PLAY / REPLACE / EXPORT), sus **propiedades** como fichas con el valor actual (toca para cambiar; escribe `max` para el tope) y sus **reglas** con atajos "WHEN… CHANGE IT" y "WHEN… APPEAR".
+- **RULES**: cada regla es una ficha; "NEW RULE" abre el editor de reglas. (El editor por bloques llega en la siguiente fase.)
+- **MAP**: abre el editor de mapa y lista los cambios del mod.
+- **FINISH**: ON/OFF, exportar .zip, copiar, borrar, nombre/versión/autor/descripción y la revisión de errores.
+- **ADVANCED**: las pestañas de texto de siempre (en la barra de arriba hay una pestaña **VISUAL** para volver).
+Los iconos son PNG de 128 px en `Assets/Resources/ModIcons/` (se pueden reemplazar por otros del mismo nombre). Código: `UI/VisualKit.cs` (fichas y marcos) y `UI/ModCreatorVisual.cs` (páginas).
+
 ## Ficha por entidad (ENTITIES > Sheet) – Fase 1
 Eliges una entidad (Baldi, Player, una puerta, una copia tuya…) y en una sola pantalla tienes:
 - **Copies**: copiar la entidad 1 a 8 veces de una vez (Baldi2, Baldi3…) o con nombre propio (Idlab). Una copia de una copia hereda sprites, sonidos y propiedades.
