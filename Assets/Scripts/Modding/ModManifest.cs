@@ -20,6 +20,7 @@ namespace Pepeyo.Modding
         public EntityDef[] entities = new EntityDef[0];                        // new entities (duplicates of existing ones)
         public LogicRule[] logic = new LogicRule[0];                           // event -> conditions -> actions
         public MapPatch[] mapPatches = new MapPatch[0];                        // changes to the school map (Map Editor)
+        public TweakOverride[] tweaks = new TweakOverride[0];                  // changes to anything in the game (Studio > GAME)
         public LevelData[] levels = new LevelData[0];                          // levels built from scratch (Level Editor, port of LevelStudio)
     }
 

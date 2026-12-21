@@ -96,7 +96,8 @@ namespace Pepeyo.Modding.UI
             var mod = ModStore.List().Find(x => x.Manifest.id == id); if (mod == null) return;
             modId = id; m = mod.Manifest; picker = null; selEntity = null; sheetEntity = pendTarget = null; selRule = ruleId; selAsset = null; selCond = selAct = -1; deleteArmed = false;
             cat = 0; sub = 0; Say(""); visual = true; vPage = 0; vObjects = false; delArm = null;
-            if (tabName == "Map") vPage = 2; else if (tabName == "Logic" || ruleId != null) vPage = 1;
+            tkGroup = tkTarget = null;
+            if (tabName == "Map") vPage = 3; else if (tabName == "Logic" || ruleId != null) vPage = 2;
             Rebuild();
         }
 

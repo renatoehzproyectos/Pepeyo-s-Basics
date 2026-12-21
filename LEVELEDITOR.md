@@ -50,3 +50,12 @@ Objetivo: hacer mapas en Pepeyo se sienta igual que en LevelStudio. Convive con 
 - **Reglas**: editor por bloques `1. WHEN` / `2. ONLY IF` / `3. DO THIS`; cada ajuste es una ficha con icono y se elige con selectores de imagenes (`ModCreatorRules.cs`).
 - **Mapa**: un mod nuevo abre el editor con el **mapa original de Baldi** (`Resources/OriginalSchoolLevel.json`, extraido de la escena School: 670 celdas, 16 salas, 23 puertas,
   4 salidas, 279 muebles, 16 items, 7 notebooks y los 7 personajes). En SET puedes volver a "ORIGINAL SCHOOL" o empezar un "BLANK LEVEL".
+
+## Pagina GAME: modificar todo el juego (nuevo)
+- `Tweaks.cs` + `Resources/TweakCatalog.json` + `UI/ModCreatorTweaks.cs`. El Studio tiene un nuevo icono GAME: grupos (jugador, reglas del juego, personajes, pantalla/HUD, mundo y luz, musica y sonido, puertas e items) -> la cosa -> el ajuste.
+- Que se puede cambiar (por reflexion, sin escribir codigo): TODOS los numeros / interruptores / textos / vectores / colores publicos de los scripts del juego (PlayerScript, CameraScript, GameControllerScript, BaldiScript, Principal, Playtime...),
+  y de los componentes de Unity: Camera (campo de vision, fondo), Light, AudioSource (volumen, tono, mute), CharacterController (tamano del cuerpo), NavMeshAgent (velocidad de los NPC), cualquier elemento de la
+  interfaz (posicion, tamano, escala, color, texto, mostrar/ocultar) y la niebla / luz ambiente del mundo. Tambien "todas las puertas / notebooks / items / salidas" de una vez.
+- Es solo datos (`ModManifest.tweaks`: objetivo + componente + ajuste + valor), validado por `ModValidator`; un mod descargado no puede ejecutar codigo. Se aplica 2 frames despues de cargar la escena (y otra vez al jugar un nivel propio).
+- Limite honesto: lo que el codigo original tiene "quemado" dentro de las funciones (constantes en medio del codigo) no aparece hasta convertirlo en campo publico. Cualquier campo publico nuevo que agregues a un script aparece solo en la pagina GAME.
+- Los textos del HUD que el propio juego reescribe cada frame (por ejemplo el contador de notebooks) pueden volver a su valor; cambia mejor su posicion, tamano o color.

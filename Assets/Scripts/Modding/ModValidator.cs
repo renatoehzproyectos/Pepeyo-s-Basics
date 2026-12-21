@@ -46,6 +46,9 @@ namespace Pepeyo.Modding
                 foreach (var p in e.propertyOverrides ?? new PropertyOverride[0])
                     if (p == null || string.IsNullOrEmpty(p.key) || p.key.Length > 80 || Long(p.value, 200)) return "Entity " + e.id + ": invalid property change.";
             }
+            var tw = m.tweaks ?? new TweakOverride[0];
+            if (tw.Length > TweakEngine.MaxTweaks) return "Too many game changes (max " + TweakEngine.MaxTweaks + ").";
+            foreach (var t in tw) { var te = TweakEngine.Validate(t); if (te != null) return te; }
             var lvls = m.levels ?? new LevelData[0];
             if (lvls.Length > MaxLevels) return "Too many levels (max " + MaxLevels + ").";
             foreach (var lv in lvls) { var le = LevelOps.Validate(lv); if (le != null) return "Level \"" + (lv?.title ?? "?") + "\": " + le; }

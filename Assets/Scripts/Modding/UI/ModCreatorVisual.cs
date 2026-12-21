@@ -20,8 +20,8 @@ namespace Pepeyo.Modding.UI
         private RectTransform rail;
         private readonly List<Sprite> thumbSprites = new List<Sprite>();
 
-        private static readonly string[] RailNames = { "ENTITIES", "RULES", "MAP", "FINISH" };
-        private static readonly string[] RailIcons = { "npc_baldi", "rule", "map", "check" };
+        private static readonly string[] RailNames = { "ENTITIES", "GAME", "RULES", "MAP", "FINISH" };
+        private static readonly string[] RailIcons = { "npc_baldi", "gear", "rule", "map", "check" };
         private const int TilesPerPage = 22;
 
         private void ApplyLayout(bool vis)
@@ -40,8 +40,9 @@ namespace Pepeyo.Modding.UI
             switch (vPage)
             {
                 case 0: VisEntities(l); break;
-                case 1: VisRules(l); break;
-                case 2: VisMap(l); break;
+                case 1: VisGame(l); break;
+                case 2: VisRules(l); break;
+                case 3: VisMap(l); break;
                 default: VisFinish(l); break;
             }
         }
@@ -56,7 +57,7 @@ namespace Pepeyo.Modding.UI
                 int ii = i;
                 VisualKit.Tile(rail, skin.font, VisualKit.Glyph(RailIcons[i]), RailNames[i], i == vPage ? "s" : "r", () =>
                 {
-                    picker = null; Say(""); vPage = ii; delArm = null; deleteArmed = false; selRule = null; selCond = selAct = -1;
+                    picker = null; Say(""); vPage = ii; delArm = null; deleteArmed = false; selRule = null; selCond = selAct = -1; delArm = null;
                     Rebuild();
                 }, null, 16);
             }
@@ -112,7 +113,7 @@ namespace Pepeyo.Modding.UI
 
         private void OpenRule(string ruleId)
         {
-            vPage = 1; selRule = ruleId; selCond = selAct = -1; picker = null; delArm = null; Rebuild();
+            vPage = 2; selRule = ruleId; selCond = selAct = -1; picker = null; delArm = null; Rebuild();
         }
 
         private void CopyFlow(string id)

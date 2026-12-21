@@ -98,6 +98,7 @@ namespace Pepeyo.Modding
             gc.requiredNotebooks = d.tileObjects.Count;
             gc.SendMessage("UpdateNotebookCount", SendMessageOptions.DontRequireReceiver);
             BuildOverlay();
+            TweakRuntime.ApplyAll();         // mod tweaks for the objects this level just placed
         }
 
         // ------------------------------------------------------------------ templates from the School scene
