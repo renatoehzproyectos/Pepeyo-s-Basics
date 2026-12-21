@@ -1,6 +1,6 @@
 {
     "version": 1,
-    "generated": "2026-12-19T15:40:24.4363880Z",
+    "generated": "2026-12-21T22:52:10.5195950Z",
     "gameVersion": "1.0",
     "sprites": [
         {
@@ -6590,7 +6590,48 @@
                 "1PR_OhNo",
                 "Bang"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "FirstPrizeScript.turnSpeed",
+                    "label": "Turn speed",
+                    "group": "1st Prize",
+                    "type": "float",
+                    "value": "15",
+                    "min": 0.0,
+                    "max": 2000.0,
+                    "hostEditableInGame": true
+                },
+                {
+                    "key": "FirstPrizeScript.normSpeed",
+                    "label": "Normal speed",
+                    "group": "1st Prize",
+                    "type": "float",
+                    "value": "5",
+                    "min": 0.0,
+                    "max": 500.0,
+                    "hostEditableInGame": true
+                },
+                {
+                    "key": "FirstPrizeScript.runSpeed",
+                    "label": "Run speed",
+                    "group": "1st Prize",
+                    "type": "float",
+                    "value": "100",
+                    "min": 0.0,
+                    "max": 500.0,
+                    "hostEditableInGame": true
+                },
+                {
+                    "key": "FirstPrizeScript.acceleration",
+                    "label": "Acceleration",
+                    "group": "1st Prize",
+                    "type": "float",
+                    "value": "0",
+                    "min": 0.0,
+                    "max": 500.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Playtime",
@@ -6744,7 +6785,18 @@
                 "door_close",
                 "door_open"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "DoorScript.openingDistance",
+                    "label": "Opening distance",
+                    "group": "Door",
+                    "type": "float",
+                    "value": "15",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Door_01",
@@ -6768,7 +6820,18 @@
                 "door_close",
                 "door_open"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "DoorScript.openingDistance",
+                    "label": "Opening distance",
+                    "group": "Door",
+                    "type": "float",
+                    "value": "15",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Door_02",
@@ -6792,7 +6855,18 @@
                 "door_close",
                 "door_open"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "DoorScript.openingDistance",
+                    "label": "Opening distance",
+                    "group": "Door",
+                    "type": "float",
+                    "value": "15",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Door_03",
@@ -6816,7 +6890,18 @@
                 "door_close",
                 "door_open"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "DoorScript.openingDistance",
+                    "label": "Opening distance",
+                    "group": "Door",
+                    "type": "float",
+                    "value": "15",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Door_04",
@@ -6840,7 +6925,18 @@
                 "door_close",
                 "door_open"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "DoorScript.openingDistance",
+                    "label": "Opening distance",
+                    "group": "Door",
+                    "type": "float",
+                    "value": "15",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Door_05",
@@ -6864,7 +6960,18 @@
                 "door_close",
                 "door_open"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "DoorScript.openingDistance",
+                    "label": "Opening distance",
+                    "group": "Door",
+                    "type": "float",
+                    "value": "15",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Door_06",
@@ -6888,7 +6995,18 @@
                 "door_close",
                 "door_open"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "DoorScript.openingDistance",
+                    "label": "Opening distance",
+                    "group": "Door",
+                    "type": "float",
+                    "value": "15",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Door_07",
@@ -6912,7 +7030,18 @@
                 "door_close",
                 "door_open"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "DoorScript.openingDistance",
+                    "label": "Opening distance",
+                    "group": "Door",
+                    "type": "float",
+                    "value": "15",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Door_08",
@@ -6936,7 +7065,18 @@
                 "door_close",
                 "door_open"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "DoorScript.openingDistance",
+                    "label": "Opening distance",
+                    "group": "Door",
+                    "type": "float",
+                    "value": "15",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Door_09",
@@ -6960,7 +7100,18 @@
                 "door_close",
                 "door_open"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "DoorScript.openingDistance",
+                    "label": "Opening distance",
+                    "group": "Door",
+                    "type": "float",
+                    "value": "15",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Door_10",
@@ -6984,7 +7135,18 @@
                 "door_close",
                 "door_open"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "DoorScript.openingDistance",
+                    "label": "Opening distance",
+                    "group": "Door",
+                    "type": "float",
+                    "value": "15",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Door_11",
@@ -7008,7 +7170,18 @@
                 "door_close",
                 "door_open"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "DoorScript.openingDistance",
+                    "label": "Opening distance",
+                    "group": "Door",
+                    "type": "float",
+                    "value": "15",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Door_12",
@@ -7032,7 +7205,18 @@
                 "door_close",
                 "door_open"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "DoorScript.openingDistance",
+                    "label": "Opening distance",
+                    "group": "Door",
+                    "type": "float",
+                    "value": "15",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Door_13",
@@ -7056,7 +7240,18 @@
                 "door_close",
                 "door_open"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "DoorScript.openingDistance",
+                    "label": "Opening distance",
+                    "group": "Door",
+                    "type": "float",
+                    "value": "15",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Door_14",
@@ -7080,7 +7275,18 @@
                 "door_close",
                 "door_open"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "DoorScript.openingDistance",
+                    "label": "Opening distance",
+                    "group": "Door",
+                    "type": "float",
+                    "value": "15",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Door_15",
@@ -7104,7 +7310,18 @@
                 "door_close",
                 "door_open"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "DoorScript.openingDistance",
+                    "label": "Opening distance",
+                    "group": "Door",
+                    "type": "float",
+                    "value": "15",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Notebook_01",
@@ -7128,7 +7345,18 @@
             "sounds": [
                 "respawn"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "NotebookScript.openingDistance",
+                    "label": "Pickup distance",
+                    "group": "Notebook",
+                    "type": "float",
+                    "value": "10",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Notebook_02",
@@ -7152,7 +7380,18 @@
             "sounds": [
                 "respawn"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "NotebookScript.openingDistance",
+                    "label": "Pickup distance",
+                    "group": "Notebook",
+                    "type": "float",
+                    "value": "10",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Notebook_03",
@@ -7176,7 +7415,18 @@
             "sounds": [
                 "respawn"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "NotebookScript.openingDistance",
+                    "label": "Pickup distance",
+                    "group": "Notebook",
+                    "type": "float",
+                    "value": "10",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Notebook_04",
@@ -7200,7 +7450,18 @@
             "sounds": [
                 "respawn"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "NotebookScript.openingDistance",
+                    "label": "Pickup distance",
+                    "group": "Notebook",
+                    "type": "float",
+                    "value": "10",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Notebook_05",
@@ -7224,7 +7485,18 @@
             "sounds": [
                 "respawn"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "NotebookScript.openingDistance",
+                    "label": "Pickup distance",
+                    "group": "Notebook",
+                    "type": "float",
+                    "value": "10",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Notebook_06",
@@ -7248,7 +7520,18 @@
             "sounds": [
                 "respawn"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "NotebookScript.openingDistance",
+                    "label": "Pickup distance",
+                    "group": "Notebook",
+                    "type": "float",
+                    "value": "10",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Notebook_07",
@@ -7272,7 +7555,18 @@
             "sounds": [
                 "respawn"
             ],
-            "properties": []
+            "properties": [
+                {
+                    "key": "NotebookScript.openingDistance",
+                    "label": "Pickup distance",
+                    "group": "Notebook",
+                    "type": "float",
+                    "value": "10",
+                    "min": 0.0,
+                    "max": 100.0,
+                    "hostEditableInGame": true
+                }
+            ]
         },
         {
             "id": "Pickup_01",
