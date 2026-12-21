@@ -66,6 +66,9 @@ jobs:
           if [ ! -f Assets/Resources/catalog.json ]; then
             echo "::error::catalog.json was not generated (check the Unity log above)"; exit 1
           fi
+          if [ ! -f Assets/Resources/OriginalSchoolShell.prefab ]; then
+            echo "::error::OriginalSchoolShell.prefab was not generated (check the Unity log above)"; exit 1
+          fi
           grep -E '"(sprites|sounds|prefabs|entities)"' Assets/Resources/catalog.json | head || true
 
       - name: Commit result and trigger the build

@@ -148,7 +148,15 @@ namespace Pepeyo.Modding.UI
         // ============================================================ import flow (device files)
         private void BeginImport(bool sprite, string entityId, string fixedTarget)
         {
-            importSprite = sprite; importEntity = entityId; importTarget = fixedTarget;
+            importAction = null; importSprite = sprite; importEntity = entityId; importTarget = fixedTarget;
+            WebFileSystem.PickFile(gameObject.name, nameof(OnFilePicked), nameof(OnFileError), ModStore.MaxFileBytes, sprite ? ".png" : ".wav");
+        }
+
+        private LogicAction importAction;
+        private int importSlot; // 0 = value, 1 = key, 2 = add a frame
+        private void ImportForAction(LogicAction a, bool sprite, int slot = 0)
+        {
+            importSlot = slot; importAction = a; importSprite = sprite;
             WebFileSystem.PickFile(gameObject.name, nameof(OnFilePicked), nameof(OnFileError), ModStore.MaxFileBytes, sprite ? ".png" : ".wav");
         }
 
@@ -159,6 +167,15 @@ namespace Pepeyo.Modding.UI
             var name = payload.Substring(0, nl); byte[] bytes;
             try { bytes = Convert.FromBase64String(payload.Substring(nl + 1)); } catch { Say("Could not read the file."); return; }
             var stem = Path.GetFileNameWithoutExtension(name);
+            if (importAction != null)
+            {
+                var rel = ModStore.AddRuleFile(m, importSprite, stem, bytes, out var error);
+                if (rel == null) { Say(error); return; }
+                if (importSlot == 1) importAction.key = rel;
+                else if (importSlot == 2) importAction.files = (importAction.files ?? new string[0]).Concat(new[] { rel }).ToArray();
+                else importAction.value = rel;
+                importAction = null; Commit("Imported " + rel + "."); return;
+            }
             if (importTarget != null) { FinishImport(importTarget, bytes); return; }
             Ask("Name of the game " + (importSprite ? "sprite" : "sound") + " this replaces:", stem, target => FinishImport(target.Trim(), bytes));
         }
@@ -396,6 +413,10 @@ namespace Pepeyo.Modding.UI
                 case LogicSchema.CondEntityExists: return c.entity;
                 case LogicSchema.CondProperty: return c.entity + "." + c.key + " " + c.op + " " + c.value;
                 case LogicSchema.CondItem: return LogicSchema.ItemName(c.value);
+                case LogicSchema.CondVariable: return c.key + " " + c.op + " " + c.value;
+                case LogicSchema.CondDistance: return c.entity + " - " + c.key + " < " + c.value;
+                case LogicSchema.CondPressed: return c.key + " " + c.value + " s";
+                case LogicSchema.CondModItem: return c.value;
                 default: return c.value;
             }
         }
@@ -409,6 +430,15 @@ namespace Pepeyo.Modding.UI
                 case LogicSchema.ActItem: return LogicSchema.ItemName(a.value);
                 case LogicSchema.ActSetProperty: return a.entity + "." + a.key + " = " + a.value;
                 case LogicSchema.ActLog: return a.value;
+                case LogicSchema.ActSetVar: return a.key + " = " + a.value;
+                case LogicSchema.ActAddVar: return a.key + " + " + a.value;
+                case LogicSchema.ActText: case LogicSchema.ActImage: case LogicSchema.ActHide: return a.key;
+                case LogicSchema.ActSignal: case LogicSchema.ActFlash: case LogicSchema.ActFog: case LogicSchema.ActMusic: case LogicSchema.ActZoom: return a.value;
+                case LogicSchema.ActWait: return F(a.amount) + " s";
+                case LogicSchema.ActTween: return a.entity + " " + a.key + " " + a.value;
+                case LogicSchema.ActPush: case LogicSchema.ActFreeze: case LogicSchema.ActShoot: case LogicSchema.ActJump: case LogicSchema.ActDrive: return a.entity;
+                case LogicSchema.ActBar: case LogicSchema.ActButton: case LogicSchema.ActGiveModItem: case LogicSchema.ActPickup: case LogicSchema.ActScreen: return a.key;
+                case LogicSchema.ActCutscene: return (a.files?.Length ?? 0) + " frames";
                 case LogicSchema.ActNotebook: return "x" + (a.amount <= 0f ? 1 : Mathf.RoundToInt(a.amount));
                 default: return a.entity;
             }
@@ -424,6 +454,10 @@ namespace Pepeyo.Modding.UI
                 case LogicSchema.CondEntityExists: c.entity = "Baldi"; break;
                 case LogicSchema.CondItem: c.value = "1"; break;
                 case LogicSchema.CondSeconds: c.value = "30"; break;
+                case LogicSchema.CondVariable: c.key = "health"; c.op = "<="; c.value = "0"; break;
+                case LogicSchema.CondDistance: c.entity = "Baldi"; c.key = "Player"; c.value = "10"; break;
+                case LogicSchema.CondPressed: c.key = "E"; c.value = "0.3"; break;
+                case LogicSchema.CondModItem: c.value = "My item"; break;
                 case LogicSchema.CondProperty:
                     c.entity = "Baldi"; c.op = ">="; c.value = "1"; var k = LogicSchema.KeysFor("Baldi"); c.key = k.Length > 0 ? k[0] : ""; break;
             }
@@ -446,7 +480,7 @@ namespace Pepeyo.Modding.UI
 
         private void ResetAct(LogicAction a, string type)
         {
-            a.type = type; a.entity = a.key = a.value = a.atEntity = ""; a.amount = 0f; a.hasPosition = false; a.x = a.y = a.z = a.offsetX = a.offsetY = a.offsetZ = 0f;
+            a.type = type; a.entity = a.key = a.value = a.atEntity = ""; a.amount = 0f; a.hasPosition = false; a.x = a.y = a.z = a.offsetX = a.offsetY = a.offsetZ = 0f; a.color = ""; a.files = new string[0];
             switch (type)
             {
                 case LogicSchema.ActSpawn: a.entity = OwnIds().FirstOrDefault() ?? ""; break;
@@ -460,6 +494,30 @@ namespace Pepeyo.Modding.UI
                 case LogicSchema.ActLock: a.entity = DoorIds().FirstOrDefault() ?? ""; a.amount = 15f; break;
                 case LogicSchema.ActUnlock: a.entity = DoorIds().FirstOrDefault() ?? ""; break;
                 case LogicSchema.ActLog: a.value = "log"; break;
+                case LogicSchema.ActWait: a.amount = 1f; break;
+                case LogicSchema.ActSetVar: a.key = "health"; a.value = "100"; break;
+                case LogicSchema.ActAddVar: a.key = "health"; a.value = "-10"; break;
+                case LogicSchema.ActSignal: a.value = "signal1"; break;
+                case LogicSchema.ActText: a.key = "text1"; a.value = "Health: {health}"; a.x = 0.5f; a.y = 0.9f; break;
+                case LogicSchema.ActImage: a.key = "image1"; a.x = a.y = 0.5f; a.z = 0.25f; break;
+                case LogicSchema.ActHide: a.key = "text1"; break;
+                case LogicSchema.ActFlash: a.value = "#FF0000"; a.amount = 0.4f; break;
+                case LogicSchema.ActShake: a.amount = 0.5f; a.value = "0.5"; break;
+                case LogicSchema.ActZoom: a.value = "-15"; a.amount = 1f; break;
+                case LogicSchema.ActFog: a.value = "#808080"; a.amount = 0.03f; break;
+                case LogicSchema.ActMusic: a.value = SoundChoices().FirstOrDefault() ?? ""; a.amount = 1f; break;
+                case LogicSchema.ActTween: a.entity = "Baldi"; a.key = "scale"; a.value = "1.5"; a.amount = 2f; break;
+                case LogicSchema.ActPush: a.entity = "Player"; a.amount = 15f; a.value = "0.3"; break;
+                case LogicSchema.ActFreeze: a.entity = "Baldi"; a.amount = 3f; break;
+                case LogicSchema.ActShoot: a.entity = "Player"; a.key = "shot"; a.amount = 30f; break;
+                case LogicSchema.ActJump: a.entity = "Player"; a.amount = 3f; a.value = "0.7"; break;
+                case LogicSchema.ActDrive: a.entity = "Baldi"; a.atEntity = "Player"; a.amount = 30f; a.x = 40f; a.y = 120f; break;
+                case LogicSchema.ActBar: a.key = "bar1"; a.value = "health"; a.amount = 100f; a.x = 0.5f; a.y = 0.95f; a.color = "#FF0000"; break;
+                case LogicSchema.ActButton: a.key = "USE"; a.value = "E"; a.x = 0.9f; a.y = 0.45f; break;
+                case LogicSchema.ActGiveModItem: a.key = "My item"; a.amount = 1f; break;
+                case LogicSchema.ActPickup: a.key = "My item"; a.amount = 1f; a.atEntity = "Player"; a.offsetX = 8f; break;
+                case LogicSchema.ActCutscene: a.amount = 1f; a.x = 1f; break;
+                case LogicSchema.ActScreen: a.key = "grayscale"; a.amount = 1f; a.value = "0"; a.color = "#FF0000"; break;
             }
         }
 

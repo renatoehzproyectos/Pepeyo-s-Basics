@@ -14,6 +14,7 @@ namespace Pepeyo.Modding
 
         public readonly Transform Root;
         public bool Colliders, Ceilings = true;
+        public System.Func<LInt2, bool> Skip;       // cells something else already draws
         private readonly LevelData d;
         private readonly LevelMaterialLibrary lib;
         private readonly Dictionary<int, GameObject> chunks = new Dictionary<int, GameObject>();
@@ -99,7 +100,7 @@ namespace Pepeyo.Modding
             for (int x = x0; x < Mathf.Min(x0 + Chunk, d.sizeX); x++)
                 for (int z = z0; z < Mathf.Min(z0 + Chunk, d.sizeZ); z++)
                 {
-                    var p = new LInt2(x, z); ushort rid = LevelOps.RoomAt(d, p); if (rid == 0) continue;
+                    var p = new LInt2(x, z); if (Skip != null && Skip(p)) continue; ushort rid = LevelOps.RoomAt(d, p); if (rid == 0) continue;
                     var room = LevelOps.Room(d, rid); if (room == null) continue;
                     float ox = x * LevelOps.CellSize, oz = z * LevelOps.CellSize, s = LevelOps.CellSize;
 

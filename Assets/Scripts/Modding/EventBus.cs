@@ -96,6 +96,13 @@ namespace Pepeyo.Modding
         public const string PropertyChanged = "property.changed";     // Args["key"], Args["value"]
         public const string ItemCollected = "item.collected";         // Args["item"] = item id
         public const string DoorOpened = "door.opened";               // EntityId = the door
+        public const string KeyPressed = "input.key";                 // rule param = key name
+        public const string PlayerNear = "player.near";               // rule onEntity comes within rule param units
+        public const string Signal = "signal";                        // sent by the send_signal action
+        public const string VarChanged = "variable.changed";
+        public const string ProjectileHit = "projectile.hit";         // EntityId = who was hit
+        public const string ItemUsed = "item.used";                  // a mod item was used; rule param = item name
+        public const string MenuOpened = "menu.opened";               // a scene without the school loaded
         public const string Timer = "game.timer";                     // every 5 s of play (published by the mod runtime)
     }
 }

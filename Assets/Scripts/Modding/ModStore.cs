@@ -375,6 +375,21 @@ namespace Pepeyo.Modding
             return new List<T>((def != null ? pick(def) : global) ?? new T[0]);
         }
 
+        /// <summary>Stores a new PNG or WAV used by a rule action (not a replacement). Returns its path inside the mod.</summary>
+        public static string AddRuleFile(ModManifest m, bool sprite, string name, byte[] bytes, out string error)
+        {
+            error = sprite ? CheckPng(bytes) : (bytes != null && bytes.Length > MaxFileBytes ? "File too big." : WavTools.Check(bytes));
+            var dir = Path.Combine(Root, m.id);
+            if (error == null && !Directory.Exists(dir)) error = "Mod not found.";
+            if (error != null) return null;
+            var folder = sprite ? "sprites" : "sounds";
+            var rel = folder + "/rule__" + SafeName(name) + (sprite ? ".png" : ".wav");
+            Directory.CreateDirectory(Path.Combine(dir, folder));
+            File.WriteAllBytes(Path.Combine(dir, rel), bytes);
+            WebFileSystem.Sync();
+            return rel;
+        }
+
         /// <summary>Every file in the mod that mod.json (or a play_sound action) points to.</summary>
         public static HashSet<string> ReferencedFiles(ModManifest m)
         {
@@ -388,7 +403,12 @@ namespace Pepeyo.Modding
             }
             foreach (var r in m.logic ?? new LogicRule[0])
                 foreach (var a in r.actions ?? new LogicAction[0])
-                    if (a.type == LogicSchema.ActSound && !string.IsNullOrEmpty(a.value) && a.value.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)) set.Add(a.value);
+                {
+                    // any rule field that names a file of this mod counts as a use
+                    foreach (var v in new[] { a.value, a.key })
+                        if (!string.IsNullOrEmpty(v) && (v.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) || v.EndsWith(".png", StringComparison.OrdinalIgnoreCase))) set.Add(v);
+                    foreach (var f in a.files ?? new string[0]) set.Add(f);
+                }
             return set;
         }
 

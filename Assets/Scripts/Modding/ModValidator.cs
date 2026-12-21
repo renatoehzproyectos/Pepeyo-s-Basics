@@ -62,6 +62,7 @@ namespace Pepeyo.Modding
             {
                 if (r == null || string.IsNullOrEmpty(r.id) || !ruleIds.Add(r.id)) return "Rules need unique ids.";
                 if (Array.IndexOf(LogicSchema.Events, r.on) < 0) return "Rule " + r.id + ": unknown event '" + r.on + "'.";
+                if (Long(r.param, 60) || float.IsNaN(r.cooldown) || r.cooldown < 0f || r.cooldown > 600f) return "Rule " + r.id + ": bad setting or cooldown.";
                 var cs = r.conditions ?? new LogicCondition[0]; var acts = r.actions ?? new LogicAction[0];
                 if (cs.Length > MaxConditions) return "Rule " + r.id + ": too many conditions.";
                 if (acts.Length > MaxActions) return "Rule " + r.id + ": too many actions.";
@@ -69,7 +70,7 @@ namespace Pepeyo.Modding
                 {
                     if (c == null || Array.IndexOf(LogicSchema.Conditions, c.type) < 0) return "Rule " + r.id + ": unknown condition '" + c?.type + "'.";
                     if (Long(c.value, 200) || Long(c.key, 80) || Long(c.entity, 60)) return "Rule " + r.id + ": a condition has text that is too long.";
-                    if (c.type == LogicSchema.CondProperty && Array.IndexOf(LogicSchema.Ops, c.op) < 0) return "Rule " + r.id + ": bad operator.";
+                    if ((c.type == LogicSchema.CondProperty || c.type == LogicSchema.CondVariable) && Array.IndexOf(LogicSchema.Ops, c.op) < 0) return "Rule " + r.id + ": bad operator.";
                     if (c.type == LogicSchema.CondItem && !ItemOk(c.value)) return "Rule " + r.id + ": item must be 1-" + (LogicSchema.Items.Length - 1) + ".";
                 }
                 foreach (var a in acts)
@@ -77,8 +78,28 @@ namespace Pepeyo.Modding
                     if (a == null || Array.IndexOf(LogicSchema.Actions, a.type) < 0) return "Rule " + r.id + ": unknown action '" + a?.type + "'.";
                     if (Long(a.value, MaxText) || Long(a.key, 80) || Long(a.entity, 60) || Long(a.atEntity, 60)) return "Rule " + r.id + ": an action has text that is too long.";
                     if (float.IsNaN(a.amount) || float.IsInfinity(a.amount) || a.amount < 0f || a.amount > 600f) return "Rule " + r.id + ": amount must be 0-600.";
+                    if (Long(a.color, 20)) return "Rule " + r.id + ": bad color.";
+                    var frames = a.files ?? new string[0];
+                    if (frames.Length > 200) return "Rule " + r.id + ": too many frames (max 200).";
+                    foreach (var f in frames) if (!SafePath(f, ".png") || !fileExists(f)) return "Rule " + r.id + ": frame missing: " + f;
                     switch (a.type)
                     {
+                        case LogicSchema.ActGiveModItem:
+                        case LogicSchema.ActPickup:
+                            if (string.IsNullOrWhiteSpace(a.key)) return "Rule " + r.id + ": the item needs a name.";
+                            if (!string.IsNullOrEmpty(a.value) && (!SafePath(a.value, ".png") || !fileExists(a.value))) return "Rule " + r.id + ": item icon missing.";
+                            break;
+                        case LogicSchema.ActSetVar:
+                        case LogicSchema.ActAddVar:
+                        case LogicSchema.ActText:
+                        case LogicSchema.ActHide: if (string.IsNullOrEmpty(a.key)) return "Rule " + r.id + ": " + a.type + " needs a name."; break;
+                        case LogicSchema.ActImage:
+                        case LogicSchema.ActShoot:
+                            if (!string.IsNullOrEmpty(a.value) && (!SafePath(a.value, ".png") || !fileExists(a.value))) return "Rule " + r.id + ": " + a.type + " needs a PNG from this mod.";
+                            break;
+                        case LogicSchema.ActMusic:
+                            if (a.value.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) && (!SafePath(a.value, ".wav") || !fileExists(a.value))) return "Rule " + r.id + ": sound file missing: " + a.value;
+                            break;
                         case LogicSchema.ActSpawn: if (!defIds.Contains(a.entity ?? "")) return "Rule " + r.id + ": spawn_entity needs an entity defined in this mod."; break;
                         case LogicSchema.ActSetProperty: if (string.IsNullOrEmpty(a.key)) return "Rule " + r.id + ": set_property needs a key."; break;
                         case LogicSchema.ActMessage: if (string.IsNullOrWhiteSpace(a.value)) return "Rule " + r.id + ": show_message needs a text."; break;

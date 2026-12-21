@@ -37,7 +37,8 @@ namespace Pepeyo.Modding
         public event Action Changed;
         public event Action<string> Message;
 
-        private LevelBuilder builder; private LevelVisuals visuals;
+        private LevelBuilder builder; private LevelVisuals visuals; private OriginalShell shell;
+        private System.Func<LInt2, bool> Covered => shell == null ? (System.Func<LInt2, bool>)null : shell.Covers;
         private GameObject selRect; private PlacedRef dragRef; private bool dragPushed;
         private Transform levelRoot;
         private Scene scene;
@@ -104,8 +105,11 @@ namespace Pepeyo.Modding
             if (gridGo != null) Destroy(gridGo); if (boundsGo != null) Destroy(boundsGo);
             var rootGo = new GameObject("Level"); levelRoot = rootGo.transform; levelRoot.SetParent(transform);
             builder = new LevelBuilder(Data, levelRoot, false) { Ceilings = !CeilingHidden };
+            shell = OriginalShell.Create(levelRoot, Data);
+            shell?.SetVisible(CeilingHidden);
+            builder.Skip = Covered;
             builder.BuildAll();
-            visuals = new LevelVisuals(levelRoot); visuals.Rebuild(Data);
+            visuals = new LevelVisuals(levelRoot); visuals.Rebuild(Data, Covered);
             Selected = PlacedRef.None; SelectedRoom = 0;
             BuildGrid();
             pivot = new Vector3(Data.sizeX * LevelOps.CellSize * 0.5f, 0f, Data.sizeZ * LevelOps.CellSize * 0.5f);
@@ -142,7 +146,7 @@ namespace Pepeyo.Modding
         public void SelectTool(LTool t) { Tool = t; CancelStroke(); if (t != LTool.Select) { Selected = PlacedRef.None; SelectedRoom = 0; } Changed?.Invoke(); }
         public void Say(string s) => Message?.Invoke(s);
 
-        public void ToggleCeiling() { CeilingHidden = !CeilingHidden; builder.SetCeilings(!CeilingHidden); Changed?.Invoke(); }
+        public void ToggleCeiling() { CeilingHidden = !CeilingHidden; builder.SetCeilings(!CeilingHidden); shell?.SetVisible(CeilingHidden); Changed?.Invoke(); }
         public void TopView() { pitch = 89f; yaw = 0f; }
         public void ResetView() { pitch = 70f; yaw = 0f; pivot = new Vector3(Data.sizeX * 5f, 0, Data.sizeZ * 5f); }
         public void RotatePlacement()
@@ -158,7 +162,7 @@ namespace Pepeyo.Modding
         }
 
         /// <summary>Everything that changed the level goes through here: rebuild the 3D level and the content, mark the level as modified.</summary>
-        private void Refresh() { LevelOps.PruneEmptyRooms(Data); builder.MarkAllDirty(); builder.Flush(); visuals.Rebuild(Data); Dirty = true; Changed?.Invoke(); }
+        private void Refresh() { LevelOps.PruneEmptyRooms(Data); shell?.Refresh(Data, CeilingHidden); builder.MarkAllDirty(); builder.Flush(); visuals.Rebuild(Data, Covered); Dirty = true; Changed?.Invoke(); }
 
         private void Commit(Action edit)
         {
@@ -368,7 +372,7 @@ namespace Pepeyo.Modding
             {
                 if (!dragPushed) { History.Push(Data); dragPushed = true; }
                 var r = dragRef; var e = LevelPlacement.Move(Data, ref r, wEnd);
-                if (e == null) { dragRef = r; Selected = r; builder.MarkAllDirty(); builder.Flush(); visuals.Rebuild(Data); Dirty = true; }
+                if (e == null) { dragRef = r; Selected = r; shell?.Refresh(Data, CeilingHidden); builder.MarkAllDirty(); builder.Flush(); visuals.Rebuild(Data, Covered); Dirty = true; }
             }
         }
         private void End(Vector2 pos)
@@ -389,6 +393,7 @@ namespace Pepeyo.Modding
         {
             bool rectTool = Tool == LTool.Room || Tool == LTool.Erase;
             visuals?.Face(Cam);
+            shell?.Face(Cam);
             UpdateSelection();
             LInt2 a, b; bool show;
             if (stroking) { a = strokeStart; b = strokeEnd; show = true; }

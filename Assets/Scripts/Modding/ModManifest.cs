@@ -66,6 +66,8 @@ namespace Pepeyo.Modding
         public bool once;                 // run only the first time per game
         public string on;                 // event name (GameEvents)
         public string onEntity;           // optional: only when the event concerns this entity id
+        public string param;              // key name / distance / signal / variable / projectile tag (depends on 'on')
+        public float cooldown;            // seconds before the rule can run again
         public LogicCondition[] conditions = new LogicCondition[0];
         public LogicAction[] actions = new LogicAction[0];
     }
@@ -88,6 +90,8 @@ namespace Pepeyo.Modding
         public float x, y, z;
         public string atEntity;           // alternative to x,y,z: position of this entity
         public float offsetX, offsetY, offsetZ;
+        public string color;              // #RRGGBB (bar, tint)
+        public string[] files;            // extra PNG frames (cutscene, projectile)
     }
 
     /// <summary>A change to one object of the map, found by its hierarchy path (see MapPath). Values are world-space.</summary>
@@ -117,13 +121,24 @@ namespace Pepeyo.Modding
             GameEvents.GameStart, GameEvents.EntitySpawned, GameEvents.EntityDespawned, GameEvents.NotebookCollected,
             GameEvents.SpoopMode, GameEvents.FinaleMode, GameEvents.ExitReached,
             GameEvents.ItemCollected, GameEvents.DoorOpened, GameEvents.Timer,
+            GameEvents.KeyPressed, GameEvents.PlayerNear, GameEvents.Signal, GameEvents.VarChanged, GameEvents.ProjectileHit,
+            GameEvents.ItemUsed, GameEvents.MenuOpened,
         };
         public const string CondNotebooks = "notebooks_at_least", CondChance = "chance", CondEntityExists = "entity_exists", CondProperty = "property_compare",
-            CondItem = "has_item", CondSeconds = "seconds_at_least";
-        public static readonly string[] Conditions = { CondNotebooks, CondChance, CondEntityExists, CondProperty, CondItem, CondSeconds };
+            CondItem = "has_item", CondSeconds = "seconds_at_least",
+            CondVariable = "variable_compare", CondDistance = "distance_below", CondPressed = "pressed_recently", CondModItem = "has_mod_item";
+        public const string ActJump = "jump", ActDrive = "drive", ActBar = "show_bar", ActButton = "show_button", ActGiveModItem = "give_mod_item",
+            ActPickup = "place_pickup", ActCutscene = "play_cutscene", ActScreen = "screen_effect";
+        public const string ActWait = "wait", ActSetVar = "set_variable", ActAddVar = "add_variable", ActSignal = "send_signal", ActText = "show_text",
+            ActImage = "show_image", ActHide = "hide_hud", ActFlash = "screen_flash", ActShake = "camera_shake", ActZoom = "camera_zoom", ActFog = "set_fog",
+            ActMusic = "play_music", ActStopMusic = "stop_music", ActTween = "animate_entity", ActPush = "push", ActFreeze = "freeze", ActShoot = "shoot", ActEndGame = "end_game";
+        public static readonly string[] Tweens = { "scale", "spin", "bob" };
+        public static readonly string[] Conditions = { CondNotebooks, CondChance, CondEntityExists, CondProperty, CondItem, CondSeconds, CondVariable, CondDistance, CondPressed, CondModItem };
         public const string ActSpawn = "spawn_entity", ActSetProperty = "set_property", ActTeleport = "teleport", ActDespawn = "despawn_entity", ActLog = "log",
             ActMessage = "show_message", ActSound = "play_sound", ActItem = "give_item", ActNotebook = "collect_notebook", ActLock = "lock_door", ActUnlock = "unlock_door";
-        public static readonly string[] Actions = { ActSpawn, ActSetProperty, ActTeleport, ActDespawn, ActMessage, ActSound, ActItem, ActNotebook, ActLock, ActUnlock, ActLog };
+        public static readonly string[] Actions = { ActSpawn, ActSetProperty, ActTeleport, ActDespawn, ActMessage, ActSound, ActItem, ActNotebook, ActLock, ActUnlock, ActLog,
+            ActWait, ActSetVar, ActAddVar, ActSignal, ActText, ActImage, ActHide, ActFlash, ActShake, ActZoom, ActFog, ActMusic, ActStopMusic, ActTween, ActPush, ActFreeze, ActShoot, ActEndGame,
+            ActJump, ActDrive, ActBar, ActButton, ActGiveModItem, ActPickup, ActCutscene, ActScreen };
         public static readonly string[] Ops = { "==", "!=", ">=", "<=", ">", "<" };
 
         /// <summary>Item ids of GameControllerScript.CollectItem (index = id; 0 = empty slot).</summary>
@@ -226,6 +241,43 @@ namespace Pepeyo.Modding
                 case ActLock: return "lock door";
                 case ActUnlock: return "unlock door";
                 case ActLog: return "write to log";
+                case GameEvents.KeyPressed: return "a key is pressed";
+                case GameEvents.PlayerNear: return "the player gets close";
+                case GameEvents.Signal: return "a signal is received";
+                case GameEvents.VarChanged: return "a variable changes";
+                case GameEvents.ProjectileHit: return "a projectile hits someone";
+                case CondVariable: return "variable compare";
+                case CondDistance: return "distance is below";
+                case ActWait: return "wait";
+                case ActSetVar: return "set variable";
+                case ActAddVar: return "add to variable";
+                case ActSignal: return "send signal";
+                case ActText: return "show permanent text";
+                case ActImage: return "show image";
+                case ActHide: return "hide text or image";
+                case ActFlash: return "screen flash";
+                case ActShake: return "camera shake";
+                case ActZoom: return "camera zoom";
+                case ActFog: return "set fog";
+                case ActMusic: return "play looping music";
+                case ActStopMusic: return "stop music";
+                case ActTween: return "animate entity";
+                case ActPush: return "push / dash";
+                case ActFreeze: return "freeze character";
+                case ActShoot: return "shoot projectile";
+                case ActEndGame: return "end the game";
+                case GameEvents.ItemUsed: return "a mod item is used";
+                case GameEvents.MenuOpened: return "a menu opens";
+                case CondPressed: return "key pressed just now";
+                case CondModItem: return "player holds mod item";
+                case ActJump: return "jump";
+                case ActDrive: return "drive like a car";
+                case ActBar: return "show bar";
+                case ActButton: return "show touch button";
+                case ActGiveModItem: return "give mod item";
+                case ActPickup: return "place mod item";
+                case ActCutscene: return "play cutscene";
+                case ActScreen: return "screen shader";
                 default: return technical;
             }
         }
@@ -262,6 +314,43 @@ namespace Pepeyo.Modding
                 case ActLock: return "Locks a door for some seconds.";
                 case ActUnlock: return "Unlocks a door.";
                 case ActLog: return "Writes a line to the log (debugging).";
+                case GameEvents.KeyPressed: return "Fires when the player presses the chosen keyboard key.";
+                case GameEvents.PlayerNear: return "Fires when the player comes within a distance of the chosen entity.";
+                case GameEvents.Signal: return "Fires when any rule sends this signal. Use it to chain rules.";
+                case GameEvents.VarChanged: return "Fires when a variable gets a new value.";
+                case GameEvents.ProjectileHit: return "Fires when something shot by a rule hits a character.";
+                case CondVariable: return "Compares one of your variables with a number.";
+                case CondDistance: return "True when two entities are closer than N units.";
+                case ActWait: return "Delays the actions that come after it.";
+                case ActSetVar: return "Stores a number (health, coins, phase...).";
+                case ActAddVar: return "Adds to a number. Use a negative value to subtract.";
+                case ActSignal: return "Runs the rules that wait for this signal.";
+                case ActText: return "Text that stays on screen. {name} shows a variable.";
+                case ActImage: return "Shows a PNG from this mod on screen.";
+                case ActHide: return "Removes a text or image by its id.";
+                case ActFlash: return "Flashes the screen with a color that fades out.";
+                case ActShake: return "Shakes the camera.";
+                case ActZoom: return "Changes the field of view (negative zooms in).";
+                case ActFog: return "Turns on colored fog, or off.";
+                case ActMusic: return "Loops a game sound or mod .wav.";
+                case ActStopMusic: return "Stops the looping music started by a rule.";
+                case ActTween: return "Resizes, spins or bounces a sprite. Value 0 stops it.";
+                case ActPush: return "Moves an entity quickly away from someone, or forward.";
+                case ActFreeze: return "Stops a walking character for some seconds.";
+                case ActShoot: return "Throws a PNG forward (player) or at the player (others).";
+                case ActEndGame: return "Triggers the game over.";
+                case GameEvents.ItemUsed: return "Fires when the player uses an item you created.";
+                case GameEvents.MenuOpened: return "Fires on the main menu and other non-school screens.";
+                case CondPressed: return "True if the key was pressed in the last N seconds (timing windows).";
+                case CondModItem: return "True when the player carries your item.";
+                case ActJump: return "Makes the player or a character hop.";
+                case ActDrive: return "Accelerates and turns toward a target. Speed 0 stops. Sends the signal wall_bump.";
+                case ActBar: return "A bar that follows a variable (health, energy...).";
+                case ActButton: return "A screen button that counts as pressing a key.";
+                case ActGiveModItem: return "Creates your item (name and icon) in the inventory.";
+                case ActPickup: return "Puts your item in the world to be picked up.";
+                case ActCutscene: return "Full-screen PNG frames with sound. Enter skips. Sends the signal cutscene_end.";
+                case ActScreen: return "Grayscale, invert, glitch, bloom, posterize, pixelate or tint. Strength 0 stops.";
                 default: return "";
             }
         }

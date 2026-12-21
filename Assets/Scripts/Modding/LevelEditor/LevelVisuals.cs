@@ -13,18 +13,18 @@ namespace Pepeyo.Modding
 
         private static Material Mat() => mat != null ? mat : (mat = new Material(Shader.Find("Sprites/Default")));
 
-        public void Rebuild(LevelData d)
+        public void Rebuild(LevelData d, System.Func<LInt2, bool> covered = null)
         {
             foreach (Transform t in root) Object.Destroy(t.gameObject);
             billboards.Clear();
-            foreach (var o in d.doors) Edge(LevelContent.Get(o.prefab), o.position, o.direction);
-            foreach (var o in d.windows) Edge(LevelContent.Get("window"), o.position, o.direction);
-            foreach (var o in d.exits) Edge(LevelContent.Get("exit"), o.position, o.direction);
+            foreach (var o in d.doors) if (covered == null || !covered(o.position)) Edge(LevelContent.Get(o.prefab), o.position, o.direction);
+            foreach (var o in d.windows) if (covered == null || !covered(o.position)) Edge(LevelContent.Get("window"), o.position, o.direction);
+            foreach (var o in d.exits) if (covered == null || !covered(o.position)) Edge(LevelContent.Get("exit"), o.position, o.direction);
             foreach (var o in d.items) Icon(LevelContent.Get(o.item), new Vector3(o.position.x, 3f, o.position.y), 3.2f);
             foreach (var o in d.itemSpawns) Icon(LevelContent.Get("random"), new Vector3(o.position.x, 3f, o.position.y), 3.2f, true);
             foreach (var o in d.tileObjects) Icon(LevelContent.Get("notebook"), LevelOps.CellCenter(o.position) + Vector3.up * 4f, 4f);
             foreach (var o in d.npcs) Icon(LevelContent.Get(o.npc), LevelOps.CellCenter(o.position) + Vector3.up * 4f, 7f);
-            foreach (var o in d.objects) Box(LevelContent.Get(o.prefab), o.position, o.rotation);
+            foreach (var o in d.objects) if (covered == null || !covered(LevelOps.CellOf(o.position))) Box(LevelContent.Get(o.prefab), o.position, o.rotation);
             Spawn(d);
         }
 

@@ -314,6 +314,28 @@ public class GameControllerScript : MonoBehaviour
 		itemSelect.anchoredPosition = new Vector3(itemSelectOffset[itemSelected], (itemSelectPosition)); //Moves the item selector background(the red rectangle)
 		UpdateItemName();
 	}
+	// Items added by mods: ids after the built-in ones
+	private readonly System.Collections.Generic.Dictionary<int, bool> modItems = new System.Collections.Generic.Dictionary<int, bool>();
+	public int RegisterModItem(string name, Texture icon, bool consumable)
+	{
+		int id = System.Array.FindIndex(itemNames, n => n == name);
+		if (id > 0 && !modItems.ContainsKey(id)) id = -1; // never overwrite a built-in item
+		if (id <= 0)
+		{
+			id = Mathf.Max(itemNames.Length, itemTextures.Length);
+			System.Array.Resize(ref itemNames, id + 1);
+			System.Array.Resize(ref itemTextures, id + 1);
+			itemNames[id] = name;
+		}
+		itemTextures[id] = icon;
+		modItems[id] = consumable;
+		return id;
+	}
+	public bool HoldsItem(string name)
+	{
+		foreach (int id in item) if (id > 0 && id < itemNames.Length && itemNames[id] == name) return true;
+		return false;
+	}
 	public void CollectItem(int item_ID)
 	{
 		if (item[0] == 0)
@@ -343,6 +365,13 @@ public class GameControllerScript : MonoBehaviour
 	{
 		if (item[itemSelected] != 0)
 		{
+			if (modItems.TryGetValue(item[itemSelected], out bool consumable))
+			{
+				string used = itemNames[item[itemSelected]];
+				if (consumable) ResetItem();
+				EventBus.Publish(new GameEvent(GameEvents.ItemUsed, args: new System.Collections.Generic.Dictionary<string, object> { { "param", used } }));
+				return;
+			}
 			if (item[itemSelected] == 1)
 			{
 				player.stamina = player.maxStamina * zestyStaminaMultiplier;

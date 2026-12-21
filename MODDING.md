@@ -73,3 +73,12 @@ Zip 24 MB · 400 archivos · 64 MB descomprimido · 6 MB por archivo · PNG ≤ 
 
 ## Catálogo de assets
 `Assets/Resources/catalog.json` (+ `AssetLibraryData.asset`) lo genera el workflow **export-catalog** (Actions > Run workflow) o el menú Unity *Pepeyo > Modding > Export Asset Catalog (with previews)*. Hay que volver a generarlo cuando se añadan sprites, sonidos o personajes al juego.
+
+## New general-purpose blocks (rules)
+- **WHEN**: a key is pressed, the player gets close, a signal is received, a variable changes, a projectile hits someone. Every rule also has a **cooldown**.
+- **ONLY IF**: variable compare, distance is below.
+- **DO**: wait, set/add variable, send signal, permanent text (`{variable}` shows its value), show/hide PNG, screen flash, camera shake, camera zoom, fog, looping music, animate (scale/spin/bob), push/dash, freeze, shoot a PNG projectile, end the game.
+
+## More blocks
+jump, car-style driving (signal `wall_bump`), bars, touch buttons, custom items (give/place, "a mod item is used", "player holds mod item"), PNG-frame cutscenes (signal `cutscene_end`), screen shaders, "menu opens", "key pressed just now" (parry windows), tween easing/loop, bouncing and animated projectiles.
+Video files are not supported: export the video to PNG frames plus one WAV (mod limits: 400 files, 24 MB).

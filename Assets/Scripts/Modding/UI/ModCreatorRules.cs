@@ -41,6 +41,14 @@ namespace Pepeyo.Modding.UI
             }
         }
 
+        private static string ParamName(string ev) =>
+            ev == GameEvents.KeyPressed ? "KEY" : ev == GameEvents.PlayerNear ? "DISTANCE" : ev == GameEvents.Signal ? "SIGNAL" :
+            ev == GameEvents.VarChanged ? "VARIABLE" : ev == GameEvents.ProjectileHit ? "PROJECTILE TAG" : ev == GameEvents.ItemUsed ? "ITEM NAME" : null;
+
+        /// <summary>A tile that edits one typed value.</summary>
+        private void Field(Transform g, string name, string value, Action<string> set) =>
+            Prop(g, "pencil", name, value, () => Ask(name + ":", value ?? "", v => { set(v.Trim()); Commit(); }));
+
         /// <summary>A settings tile: icon, the setting's name and its current value.</summary>
         private void Prop(Transform g, string glyph, string name, string value, Action click, Sprite icon = null) =>
             VisualKit.Tile(g, skin.font, icon ?? VisualKit.Glyph(glyph), name + "\n" + Shorten(string.IsNullOrEmpty(value) ? "-" : value, 14), "n", click, null, 14);
@@ -68,6 +76,11 @@ namespace Pepeyo.Modding.UI
             VisualKit.Tile(wg, skin.font, anyone ? VisualKit.Glyph("person") : EntityThumb(r.onEntity), "ONLY FOR\n" + (anyone ? "anyone" : Shorten(r.onEntity, 12)), "n", () =>
                 Pick("Only when it is about...", new[] { "" }.Concat(EntityChoices(false)), s2 => s2 == "" ? "anyone" : Who(s2), id => { r.onEntity = id; Commit(); },
                     id => id == "" ? VisualKit.Glyph("person") : EntityThumb(id)), null, 14);
+
+            string p = ParamName(r.on);
+            if (p != null)
+                Prop(wg, "pencil", p, r.param, () => Ask(p + (r.on == GameEvents.KeyPressed ? " (E, Q, Space, LeftShift...):" : ":"), r.param ?? "", v => { r.param = v.Trim(); Commit(); }));
+            Prop(wg, "gear", "COOLDOWN", F(r.cooldown), () => RuleNumber("Seconds before it can run again", F(r.cooldown), 0, 600, false, 0f, v => { r.cooldown = Num(v, 0f); Commit(); }));
 
             // ---- IF
             Heading(l, "2.  ONLY IF...  (optional)");
@@ -114,6 +127,16 @@ namespace Pepeyo.Modding.UI
                 case LogicSchema.CondChance: Prop(g, "star", "CHANCE %", c.value, () => RuleNumber("Chance in %", c.value, 0, 100, true, 50, v => { c.value = v; Commit(); })); break;
                 case LogicSchema.CondSeconds: Prop(g, "gear", "SECONDS", c.value, () => RuleNumber("Seconds since the game started", c.value, 0, 600, true, 30, v => { c.value = v; Commit(); })); break;
                 case LogicSchema.CondItem: Prop(g, "itemspawn", "ITEM", LogicSchema.ItemName(c.value), () => PickItem(id => { c.value = id; Commit(); })); break;
+                case LogicSchema.CondVariable:
+                    Field(g, "VARIABLE", c.key, v => c.key = v);
+                    Prop(g, "arrow_r", "IS", c.op, () => Pick("Compare how?", LogicSchema.Ops, s2 => s2, o => { c.op = o; Commit(); }));
+                    Field(g, "VALUE", c.value, v => c.value = v); break;
+                case LogicSchema.CondDistance:
+                    Prop(g, "head", "WHO", c.entity, () => Pick("Which one?", EntityChoices(true), Who, id => { c.entity = id; Commit(); }, EntityThumb), EntityThumb(c.entity));
+                    Prop(g, "head", "AND WHO", c.key, () => Pick("And which one?", EntityChoices(true), Who, id => { c.key = id; Commit(); }, EntityThumb), EntityThumb(c.key));
+                    Field(g, "CLOSER THAN", c.value, v => c.value = v); break;
+                case LogicSchema.CondPressed: Field(g, "KEY", c.key, v => c.key = v); Field(g, "WITHIN SECONDS", c.value, v => c.value = v); break;
+                case LogicSchema.CondModItem: Field(g, "ITEM NAME", c.value, v => c.value = v); break;
                 case LogicSchema.CondEntityExists:
                     Prop(g, "head", "WHO", c.entity, () => Pick("Which one?", EntityChoices(false), Who, id => { c.entity = id; Commit(); }, EntityThumb), EntityThumb(c.entity)); break;
                 case LogicSchema.CondProperty:
@@ -177,9 +200,82 @@ namespace Pepeyo.Modding.UI
                     });
                     if (a.type == LogicSchema.ActLock) Prop(g, "gear", "SECONDS", F(a.amount), () => RuleNumber("Seconds locked", F(a.amount), 1, 120, true, 15f, v => { a.amount = Num(v, 15f); Commit(); }));
                     break;
+                case LogicSchema.ActWait: Field(g, "SECONDS", F(a.amount), v => a.amount = Num(v, 1f)); break;
+                case LogicSchema.ActSetVar:
+                case LogicSchema.ActAddVar: Field(g, "VARIABLE", a.key, v => a.key = v); Field(g, "NUMBER", a.value, v => a.value = v); break;
+                case LogicSchema.ActSignal: Field(g, "SIGNAL", a.value, v => a.value = v); break;
+                case LogicSchema.ActText:
+                    Field(g, "ID", a.key, v => a.key = v); Field(g, "TEXT", a.value, v => a.value = v);
+                    Field(g, "X (0-1)", F(a.x), v => a.x = Num(v, 0.5f)); Field(g, "Y (0-1)", F(a.y), v => a.y = Num(v, 0.9f)); break;
+                case LogicSchema.ActImage:
+                    Field(g, "ID", a.key, v => a.key = v);
+                    Tile(g, "import", string.IsNullOrEmpty(a.value) ? "IMPORT PNG" : Shorten(a.value, 14), "b", () => ImportForAction(a, true), null, 13);
+                    Field(g, "X (0-1)", F(a.x), v => a.x = Num(v, 0.5f)); Field(g, "Y (0-1)", F(a.y), v => a.y = Num(v, 0.5f));
+                    Field(g, "HEIGHT (0-1)", F(a.z), v => a.z = Num(v, 0.25f)); Field(g, "SECONDS (0=stays)", F(a.amount), v => a.amount = Num(v, 0f)); break;
+                case LogicSchema.ActHide: Field(g, "ID", a.key, v => a.key = v); break;
+                case LogicSchema.ActFlash: Field(g, "COLOR #RRGGBB", a.value, v => a.value = v); Field(g, "SECONDS", F(a.amount), v => a.amount = Num(v, 0.4f)); break;
+                case LogicSchema.ActShake: Field(g, "STRENGTH", F(a.amount), v => a.amount = Num(v, 0.5f)); Field(g, "SECONDS", a.value, v => a.value = v); break;
+                case LogicSchema.ActZoom: Field(g, "DEGREES", a.value, v => a.value = v); Field(g, "SECONDS (0=stays)", F(a.amount), v => a.amount = Num(v, 1f)); break;
+                case LogicSchema.ActFog: Field(g, "COLOR or off", a.value, v => a.value = v); Field(g, "DENSITY", F(a.amount), v => a.amount = Num(v, 0.03f)); break;
+                case LogicSchema.ActMusic:
+                    Prop(g, "speaker", "SOUND", a.value, () => Pick("Which sound?", SoundChoices(), s2 => s2, s2 => { a.value = s2; Commit(); }, s2 => VisualKit.Glyph("speaker")));
+                    Tile(g, "import", "IMPORT WAV", "b", () => ImportForAction(a, false), null, 13);
+                    Field(g, "VOLUME (0-1)", F(a.amount), v => a.amount = Mathf.Clamp01(Num(v, 1f))); break;
+                case LogicSchema.ActStopMusic:
+                case LogicSchema.ActEndGame: break;
+                case LogicSchema.ActTween:
+                    Who2(g, a);
+                    Prop(g, "gear", "EFFECT", a.key, () => Pick("Which effect?", LogicSchema.Tweens, s2 => s2, k => { a.key = k; Commit(); }));
+                    Field(g, "AMOUNT", a.value, v => a.value = v); Field(g, "SECONDS (0=stays)", F(a.amount), v => a.amount = Num(v, 2f));
+                    Field(g, "EASE / PERIOD", F(a.x), v => a.x = Num(v, 0.25f)); Field(g, "LOOP (1=yes)", F(a.y), v => a.y = Num(v, 0f)); break;
+                case LogicSchema.ActPush:
+                    Who2(g, a);
+                    Field(g, "AWAY FROM (empty=forward)", a.atEntity, v => a.atEntity = v);
+                    Field(g, "DISTANCE", F(a.amount), v => a.amount = Num(v, 15f)); Field(g, "SECONDS", a.value, v => a.value = v); break;
+                case LogicSchema.ActFreeze: Who2(g, a); Field(g, "SECONDS", F(a.amount), v => a.amount = Num(v, 3f)); break;
+                case LogicSchema.ActShoot:
+                    Who2(g, a);
+                    Tile(g, "import", string.IsNullOrEmpty(a.value) ? "IMPORT PNG" : Shorten(a.value, 14), "b", () => ImportForAction(a, true), null, 13);
+                    Field(g, "SPEED", F(a.amount), v => a.amount = Num(v, 30f)); Field(g, "TAG", a.key, v => a.key = v);
+                    FrameTiles(g, a); Field(g, "BOUNCES", F(a.x), v => a.x = Num(v, 0f)); Field(g, "FRAMES PER SECOND", F(a.y), v => a.y = Num(v, 12f)); break;
+                case LogicSchema.ActJump: Who2(g, a); Field(g, "HEIGHT", F(a.amount), v => a.amount = Num(v, 3f)); Field(g, "SECONDS", a.value, v => a.value = v); break;
+                case LogicSchema.ActDrive:
+                    Who2(g, a); Field(g, "CHASES", a.atEntity, v => a.atEntity = v);
+                    Field(g, "TOP SPEED (0=stop)", F(a.amount), v => a.amount = Num(v, 30f)); Field(g, "ACCELERATION", F(a.x), v => a.x = Num(v, 40f));
+                    Field(g, "TURN SPEED", F(a.y), v => a.y = Num(v, 120f)); Field(g, "SECONDS (0=stays)", F(a.z), v => a.z = Num(v, 0f));
+                    Prop(g, "speaker", "ENGINE SOUND", a.value, () => Pick("Which sound?", SoundChoices(), s2 => s2, s2 => { a.value = s2; Commit(); }, s2 => VisualKit.Glyph("speaker")));
+                    Tile(g, "import", "IMPORT WAV", "b", () => ImportForAction(a, false), null, 13); break;
+                case LogicSchema.ActBar:
+                    Field(g, "ID", a.key, v => a.key = v); Field(g, "VARIABLE", a.value, v => a.value = v); Field(g, "MAXIMUM", F(a.amount), v => a.amount = Num(v, 100f));
+                    Field(g, "X (0-1)", F(a.x), v => a.x = Num(v, 0.5f)); Field(g, "Y (0-1)", F(a.y), v => a.y = Num(v, 0.95f)); Field(g, "COLOR", a.color, v => a.color = v); break;
+                case LogicSchema.ActButton:
+                    Field(g, "LABEL", a.key, v => a.key = v); Field(g, "KEY", a.value, v => a.value = v);
+                    Field(g, "X (0-1)", F(a.x), v => a.x = Num(v, 0.9f)); Field(g, "Y (0-1)", F(a.y), v => a.y = Num(v, 0.45f)); break;
+                case LogicSchema.ActGiveModItem:
+                case LogicSchema.ActPickup:
+                    Field(g, "ITEM NAME", a.key, v => a.key = v);
+                    Tile(g, "import", string.IsNullOrEmpty(a.value) ? "IMPORT ICON" : Shorten(a.value, 14), "b", () => ImportForAction(a, true), null, 13);
+                    Field(g, "USED UP (1=yes)", F(a.amount), v => a.amount = Num(v, 1f));
+                    if (a.type == LogicSchema.ActPickup) WhereTiles(g, r, a, index, false); break;
+                case LogicSchema.ActCutscene:
+                    FrameTiles(g, a); Field(g, "SECONDS PER FRAME", F(a.amount), v => a.amount = Num(v, 1f)); Field(g, "PAUSE GAME (1=yes)", F(a.x), v => a.x = Num(v, 1f));
+                    Tile(g, "import", string.IsNullOrEmpty(a.key) ? "IMPORT WAV" : Shorten(a.key, 14), "b", () => ImportForAction(a, false, 1), null, 13); break;
+                case LogicSchema.ActScreen:
+                    Prop(g, "gear", "EFFECT", a.key, () => Pick("Which effect?", ModCameraFx.Effects, s2 => s2, k => { a.key = k; Commit(); }));
+                    Field(g, "STRENGTH (0=off)", F(a.amount), v => a.amount = Num(v, 1f)); Field(g, "SECONDS (0=stays)", a.value, v => a.value = v);
+                    Field(g, "TINT COLOR", a.color, v => a.color = v); break;
                 case LogicSchema.ActLog: Prop(g, "info", "MESSAGE", a.value, () => Ask("Message:", a.value ?? "", v => { a.value = v; Commit(); })); break;
             }
             Tile(g, "trash", "REMOVE", "n", () => { r.actions = acts.Where(x => x != a).ToArray(); selAct = -1; Commit(); });
+        }
+
+        private void Who2(Transform g, LogicAction a) =>
+            Prop(g, "head", "WHO", a.entity, () => Pick("Which one?", EntityChoices(true), Who, id => { a.entity = id; Commit(); }, EntityThumb), EntityThumb(a.entity));
+
+        private void FrameTiles(Transform g, LogicAction a)
+        {
+            Tile(g, "import", "ADD FRAME (" + (a.files?.Length ?? 0) + ")", "b", () => ImportForAction(a, true, 2), null, 13);
+            Tile(g, "undo", "CLEAR FRAMES", "n", () => { a.files = new string[0]; Commit(); }, null, 13);
         }
 
         private void WhereTiles(Transform g, LogicRule r, LogicAction a, int index, bool allowEverywhere)

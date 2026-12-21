@@ -85,6 +85,7 @@ namespace Pepeyo.Editor.Modding
             finally { if (setup != null && setup.Length > 0) EditorSceneManager.RestoreSceneManagerSetup(setup); }
             Debug.Log("[Modding] " + total + " new EntityId(s) in all scenes. Exporting catalog...");
             AssetCatalogExporter.WithPreviews();
+            Pepeyo.Modding.EditorTools.OriginalSchoolShellBuilder.Build();
             if (interactive) EditorUtility.DisplayDialog("Pepeyo modding", "Done. Now build the game again (Build Settings > WebGL).", "OK");
         }
 
