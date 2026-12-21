@@ -8,9 +8,9 @@ using UnityEngine.UI;
 namespace Pepeyo.Modding.UI
 {
     /// <summary>
-    /// Visual mode of the Mod Creator: an icon rail on the left (ENTITIES / RULES / MAP / FINISH / ADVANCED) and pages made of
+    /// Visual mode of the Mod Creator: an icon rail on the left (ENTITIES / RULES / MAP / FINISH) and pages made of
     /// picture tiles. Pick a face, see its sprites and sounds as tiles, tap one to replace it, tap a property to change it.
-    /// The text tabs (ADVANCED) are still there for everything else.
+    /// There is no text mode any more: rules are built from tiles too (ModCreatorRules.cs).
     /// </summary>
     public partial class ModCreatorUI
     {
@@ -24,13 +24,12 @@ namespace Pepeyo.Modding.UI
         private static readonly string[] RailIcons = { "npc_baldi", "rule", "map", "check" };
         private const int TilesPerPage = 22;
 
-        // ============================================================ frame
         private void ApplyLayout(bool vis)
         {
             if (rail != null) rail.gameObject.SetActive(vis);
-            catBar.gameObject.SetActive(!vis); subBar.gameObject.SetActive(!vis);
+            catBar.gameObject.SetActive(false); subBar.gameObject.SetActive(false);        // the old text tab bars are gone
             if (vis) Anchor(body, 0.15f, 0.13f, 0.985f, 0.995f);
-            else Anchor(body, 0.03f, 0.13f, 0.97f, 0.85f);
+            else Anchor(body, 0.03f, 0.13f, 0.97f, 0.995f);
         }
 
         private void RebuildVisual()
@@ -57,7 +56,7 @@ namespace Pepeyo.Modding.UI
                 int ii = i;
                 VisualKit.Tile(rail, skin.font, VisualKit.Glyph(RailIcons[i]), RailNames[i], i == vPage ? "s" : "r", () =>
                 {
-                    picker = null; Say(""); vPage = ii; delArm = null; deleteArmed = false;
+                    picker = null; Say(""); vPage = ii; delArm = null; deleteArmed = false; selRule = null; selCond = selAct = -1;
                     Rebuild();
                 }, null, 16);
             }
@@ -111,9 +110,9 @@ namespace Pepeyo.Modding.UI
             return "gear";
         }
 
-        private void OpenRuleInAdvanced(string ruleId)
+        private void OpenRule(string ruleId)
         {
-            visual = false; cat = 4; sub = 0; selRule = ruleId; selCond = selAct = -1; picker = null; Rebuild();
+            vPage = 1; selRule = ruleId; selCond = selAct = -1; picker = null; delArm = null; Rebuild();
         }
 
         private void CopyFlow(string id)
@@ -302,47 +301,48 @@ namespace Pepeyo.Modding.UI
             foreach (var r in (m.logic ?? new LogicRule[0]).Where(x => Involves(x, id)))
             {
                 var rr = r;
-                Tile(g, "rule", string.IsNullOrEmpty(r.name) ? r.id : r.name, "n", () => OpenRuleInAdvanced(rr.id), r.enabled ? null : "undo", 14);
+                Tile(g, "rule", string.IsNullOrEmpty(r.name) ? r.id : r.name, "n", () => OpenRule(rr.id), r.enabled ? null : "undo", 14);
             }
             Tile(g, "bolt", "WHEN... CHANGE IT", "b", () => QuickRule(id, false), null, 15);
             if (isCopy) Tile(g, "spawnpoint_tool", "WHEN... APPEAR", "b", () => QuickRule(id, true), null, 15);
         }
 
-        // ============================================================ RULES page (blocks editor comes next; for now each rule is a card)
         private void VisRules(Transform l)
         {
-            Heading(l, "Rules: when something happens, do something");
             var rules = (m.logic ?? new LogicRule[0]).ToList();
+            var open = selRule == null ? null : rules.FirstOrDefault(x => x.id == selRule);
+            if (open != null) { VisRuleEditor(l, open, rules); return; }
+            selRule = null;
+            Heading(l, "Rules: when something happens, do something");
             var g = VisualKit.Grid(l);
             foreach (var r in rules)
             {
                 var rr = r;
-                Tile(g, "rule", string.IsNullOrEmpty(r.name) ? r.id : r.name, "n", () => OpenRuleInAdvanced(rr.id), r.enabled ? null : "undo", 14);
+                VisualKit.Tile(g, skin.font, VisualKit.Glyph(EventGlyph(r.on)), Shorten(string.IsNullOrEmpty(r.name) ? r.id : r.name, 18), "n", () => OpenRule(rr.id), r.enabled ? null : VisualKit.Glyph("undo"), 14);
             }
             Tile(g, "plus", "NEW RULE", "b", () =>
             {
                 string rid = NewRuleId(rules); rules.Add(new LogicRule { id = rid, name = "New rule", on = GameEvents.SpoopMode }); m.logic = rules.ToArray();
                 var res = ModStore.Save(m); if (!res.Ok) { Say("Not saved: " + res.Message); return; }
-                OpenRuleInAdvanced(rid);
+                OpenRule(rid);
             });
-            Line(l, "Tip: the fastest way to make a rule is from an entity (ENTITIES > pick a face > Rules).", null);
+            if (rules.Count == 0) Line(l, "A rule says: WHEN this happens, DO that. Tap NEW RULE to make your first one.", null);
         }
 
-        // ============================================================ MAP page
         private void VisMap(Transform l)
         {
-            Heading(l, "Map");
-            var g = VisualKit.Grid(l, 160f, 150f);
-            Tile(g, "map", "OPEN THE MAP EDITOR", "b", () => MapEditorSession.Begin(m.id));
-            var patches = (m.mapPatches ?? new MapPatch[0]).ToList();
-            Heading(l, "Map changes in this mod (" + patches.Count + ")");
-            if (patches.Count == 0) Line(l, "(none yet)", null);
-            foreach (var p in patches)
+            Heading(l, "The map");
+            var g = VisualKit.Grid(l, 170f, 150f);
+            bool own = m.levels != null && m.levels.Length > 0;
+            Tile(g, "map", "EDIT THE MAP", "s", () => MapEditorSession.Begin(m.id));
+            if (own) Tile(g, "undo", delArm == "map" ? "TAP AGAIN" : "BACK TO THE ORIGINAL", delArm == "map" ? "s" : "n", () =>
             {
-                var pp = p;
-                var what = (p.move ? "moved " : "") + (p.rotate ? "rotated " : "") + (p.active == 0 ? "hidden " : p.active == 1 ? "shown " : "") + (p.blockAI ? "blocks-AI" : "");
-                Line(l, ShortPath(p.path) + "  -  " + what.Trim() + "   [remove]", () => { m.mapPatches = patches.Where(x => x != pp).ToArray(); Commit(); });
-            }
+                if (delArm != "map") { delArm = "map"; Say("Tap again: your map changes will be thrown away."); Rebuild(); return; }
+                delArm = null; m.levels = new LevelData[0]; Commit("The mod uses the original school again.");
+            }, null, 14);
+            int old = m.mapPatches?.Length ?? 0;
+            if (old > 0) Tile(g, "trash", "REMOVE OLD TWEAKS (" + old + ")", "n", () => { m.mapPatches = new MapPatch[0]; Commit("Old map tweaks removed."); }, null, 13);
+            Line(l, own ? "This mod has its own map." : "A new map starts as the original Baldi school: change it however you like.", null);
         }
 
         // ============================================================ FINISH page
@@ -373,10 +373,7 @@ namespace Pepeyo.Modding.UI
             Tile(ig, "pencil", "VERSION\n" + Shorten(m.version, 10), "n", () => Ask("Version:", m.version, v => { m.version = v.Trim(); Commit(); }), null, 14);
             Tile(ig, "pencil", "AUTHOR\n" + (string.IsNullOrEmpty(m.author) ? "-" : Shorten(m.author, 10)), "n", () => Ask("Author:", m.author, v => { m.author = v.Trim(); Commit(); }), null, 14);
             Tile(ig, "pencil", "DESCRIPTION", "n", () => Ask("Description:", m.description, v => { m.description = v.Trim(); Commit(); }), null, 14);
-            BuildCheck(l);
-            Heading(l, "Expert");
-            var xg = VisualKit.Grid(l);
-            Tile(xg, "wrench", "EXPERT TEXT MODE", "n", () => { visual = false; cat = 0; sub = 0; picker = null; Rebuild(); }, null, 14);
+            VisCheck(l);
         }
 
         // ============================================================ visual picker (tiles instead of a text list)

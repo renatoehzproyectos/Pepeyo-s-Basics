@@ -194,7 +194,7 @@ namespace Pepeyo.Modding
             foreach (var o in d.objects)
             {
                 if (!t.byName.TryGetValue(o.prefab, out var tpl)) continue;
-                Spawn(tpl, parent, new Vector3(o.position.x, tpl.transform.position.y, o.position.z), o.rotation * tpl.transform.rotation);
+                Spawn(tpl, parent, o.position, o.rotation);
             }
         }
 

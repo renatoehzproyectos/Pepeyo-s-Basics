@@ -6,6 +6,7 @@ namespace Pepeyo.Modding
     public class RoomTypeDef
     {
         public string id, code, name; public LTextures textures;
+        public string icon => "room_" + id;      // Resources/ModIcons/Studio/room_*
         public RoomTypeDef(string id, string code, string name, string floor, string wall, string ceiling)
         { this.id = id; this.code = code; this.name = name; textures = new LTextures(floor, wall, ceiling); }
     }

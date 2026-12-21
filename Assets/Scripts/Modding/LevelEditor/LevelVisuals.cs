@@ -50,7 +50,7 @@ namespace Pepeyo.Modding
         private void Box(ContentDef c, Vector3 pos, Quaternion rot)
         {
             if (c == null) return;
-            Cube(pos + Vector3.up * c.size.y * 0.5f, c.size, rot, c.color);
+            Cube(new Vector3(pos.x, c.size.y * 0.5f, pos.z), c.size, rot, c.color);
         }
 
         private void Icon(ContentDef c, Vector3 pos, float height, bool tint = false)

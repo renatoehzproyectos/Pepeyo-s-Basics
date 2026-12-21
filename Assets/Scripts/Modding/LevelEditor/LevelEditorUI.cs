@@ -52,14 +52,14 @@ namespace Pepeyo.Modding
             foreach (var cat in LevelContent.Categories)
             {
                 var id = cat;
-                catFrames[id] = Tile(leftCol, LevelContent.CategoryCode(id), Orange, Yellow, () => { c.SelectCategory(id); ShowTools(); }, 0, row++);
+                catFrames[id] = Tile(leftCol, LevelContent.CategoryCode(id), Orange, Yellow, () => { c.SelectCategory(id); ShowTools(); }, 0, row++, false, false, VisualKit.Glyph(LevelContent.CategoryIcon(id)));
             }
-            Tile(Group("Gear", new Vector2(0, 0), new Vector2(14, 14)), "SET", Orange, Blue, ToggleLevelPanel, 0, 0, true);
+            Tile(Group("Gear", new Vector2(0, 0), new Vector2(14, 14)), "SET", Orange, Blue, ToggleLevelPanel, 0, 0, true, false, VisualKit.Glyph("gear"));
 
             int k = 0;
             toolFrames[LTool.Select] = Tile(bottomRow, "SEL", Green, Blue, () => c.SelectTool(LTool.Select), k++, 0, true);
-            toolFrames[LTool.Erase] = Tile(bottomRow, "X", Green, Red, () => c.SelectTool(LTool.Erase), k++, 0, true);
-            toolFrames[LTool.Delete] = Tile(bottomRow, "DEL", Green, Red, () => c.SelectTool(LTool.Delete), k++, 0, true);
+            toolFrames[LTool.Erase] = Tile(bottomRow, "X", Green, Red, () => c.SelectTool(LTool.Erase), k++, 0, true, false, VisualKit.Glyph("eraser"));
+            toolFrames[LTool.Delete] = Tile(bottomRow, "DEL", Green, Red, () => c.SelectTool(LTool.Delete), k++, 0, true, false, VisualKit.Glyph("delete"));
             Tile(bottomRow, "ROT", Green, Blue, c.RotatePlacement, k++, 0, true);
             Tile(bottomRow, "DEL\nSEL", Green, Red, c.DeleteSelected, k++, 0, true);
             toolFrames[LTool.Point] = Tile(bottomRow, "PT", Green, Blue, () => c.SelectTool(LTool.Point), k++, 0, true);
@@ -67,12 +67,12 @@ namespace Pepeyo.Modding
             Tile(bottomRow, "RST", Green, Blue, c.ResetView, k++, 0, true);
             ceilingLabel = Tile(bottomRow, "CEIL", Green, Blue, c.ToggleCeiling, k++, 0, true).GetComponentInChildren<Text>();
 
-            Tile(rightCol, "BACK", Orange, Blue, () => c.Exit(), 4, 0, true, true);
-            Tile(rightCol, "LOAD", Orange, Blue, () => c.Reload(), 3, 0, true, true);
+            Tile(rightCol, "BACK", Orange, Blue, () => c.Exit(), 4, 0, true, true, VisualKit.Glyph("arrow_l"));
+            Tile(rightCol, "LOAD", Orange, Blue, () => c.Reload(), 3, 0, true, true, VisualKit.Glyph("import"));
             Tile(rightCol, "SAVE", Orange, Blue, () => { var r = c.Save(); Say(r.Ok ? "Saved." : r.Message); }, 2, 0, true, true);
-            undoFrame = Tile(rightCol, "UNDO", Orange, Blue, c.Undo, 1, 0, true, true);
+            undoFrame = Tile(rightCol, "UNDO", Orange, Blue, c.Undo, 1, 0, true, true, VisualKit.Glyph("undo"));
             redoFrame = Tile(rightCol, "REDO", Orange, Blue, c.Redo, 0, 0, true, true);
-            Tile(rightCol, "PLAY", Green, Blue, c.Play, 4, 1, true, true);
+            Tile(rightCol, "PLAY", Green, Blue, c.Play, 4, 1, true, true, VisualKit.Glyph("play"));
             useBtn = Tile(rightCol, "USE\nPOINT", Orange, Red, () => { var r = c.UsePointForRule(); if (r.Ok) c.Exit(); else Say(r.Message); }, 3, 1, true, true).gameObject;
             useBtn.SetActive(!string.IsNullOrEmpty(MapEditorSession.PickRuleId));
 
@@ -102,9 +102,9 @@ namespace Pepeyo.Modding
             foreach (Transform t in topRow) Destroy(t.gameObject);
             topFrames.Clear(); shownCategory = c.Category; int i = 0;
             if (c.Category == "rooms")
-                foreach (var rt in LevelCatalog.Rooms) { var id = rt.id; topFrames[id] = Tile(topRow, rt.code, Green, Yellow, () => c.SelectRoomTool(id), i++, 0, true); }
+                foreach (var rt in LevelCatalog.Rooms) { var id = rt.id; topFrames[id] = Tile(topRow, rt.code, Green, Yellow, () => c.SelectRoomTool(id), i++, 0, true, false, VisualKit.Glyph(rt.icon)); }
             else
-                foreach (var def in LevelContent.In(c.Category)) { var d2 = def; topFrames[def.id] = Tile(topRow, def.code, Green, Yellow, () => c.SelectContent(d2), i++, 0, true, false, LevelContent.SpriteOf(def)); }
+                foreach (var def in LevelContent.In(c.Category)) { var d2 = def; topFrames[def.id] = Tile(topRow, def.code, Green, Yellow, () => c.SelectContent(d2), i++, 0, true, false, LevelContent.SpriteOf(def) ?? VisualKit.Glyph(LevelContent.IconName(def))); }
             Refresh();
         }
 
@@ -153,12 +153,21 @@ namespace Pepeyo.Modding
 
         private void BuildLevelPanel()
         {
-            levelPanel = Panel("LevelPanel", new Vector2(0, 0), new Vector2(14 + T + 24, 14 + T + 60), new Vector2(430, 250));
+            levelPanel = Panel("LevelPanel", new Vector2(0, 0), new Vector2(14 + T + 24, 14 + T + 60), new Vector2(430, 330));
             Label(levelPanel, "Level settings", 30, 0);
             levelInfo = Label(levelPanel, "", 22, 1); ((RectTransform)levelInfo.transform).sizeDelta = new Vector2(400, 70);
             Label(levelPanel, "Width", 24, 3); SmallButton(levelPanel, "-5", new Vector2(150, -20 - 3 * 48), () => c.ResizeLevel(-5, 0)); SmallButton(levelPanel, "+5", new Vector2(200, -20 - 3 * 48), () => c.ResizeLevel(5, 0));
             Label(levelPanel, "Depth", 24, 4); SmallButton(levelPanel, "-5", new Vector2(150, -20 - 4 * 48), () => c.ResizeLevel(0, -5)); SmallButton(levelPanel, "+5", new Vector2(200, -20 - 4 * 48), () => c.ResizeLevel(0, 5));
+            SmallWide(levelPanel, "ORIGINAL SCHOOL", new Vector2(18, -20 - 5 * 48), () => c.ReplaceLevel(true));
+            SmallWide(levelPanel, "BLANK LEVEL", new Vector2(18, -20 - 6 * 48 + 4), () => c.ReplaceLevel(false));
             levelPanel.gameObject.SetActive(false);
+        }
+
+        private void SmallWide(RectTransform parent, string label, Vector2 pos, Action onClick)
+        {
+            SmallButton(parent, label, pos, onClick);
+            var rt = (RectTransform)parent.GetChild(parent.childCount - 1); rt.sizeDelta = new Vector2(394, 40);
+            var t = rt.GetComponentInChildren<Text>(); if (t != null) t.fontSize = 22;
         }
 
         private void ToggleLevelPanel() { levelPanel.gameObject.SetActive(!levelPanel.gameObject.activeSelf); Refresh(); }

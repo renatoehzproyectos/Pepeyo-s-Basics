@@ -43,7 +43,7 @@ namespace Pepeyo.Modding
                 edges[EdgeKey(p.x, p.z, k)] = v;
                 var n = p + LevelOps.DirVec[k]; edges[EdgeKey(n.x, n.z, (k + 2) % 4)] = v;
             }
-            foreach (var po in d.posters) if (!string.IsNullOrEmpty(po.prefab)) Both(po.position, po.direction, po.prefab);
+            foreach (var po in d.posters) if ((int)po.direction <= 3 && !string.IsNullOrEmpty(po.prefab)) edges[EdgeKey(po.position.x, po.position.z, (int)po.direction)] = po.prefab;   // one side only
             foreach (var w in d.windows) Both(w.position, w.direction, "window");
             foreach (var o in d.doors) Both(o.position, o.direction, "open");
             foreach (var e in d.exits) { int k = (int)e.direction; if (k <= 3) edges[EdgeKey(e.position.x, e.position.z, k)] = "open"; }

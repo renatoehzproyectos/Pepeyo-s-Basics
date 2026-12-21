@@ -83,8 +83,9 @@ namespace Pepeyo.Modding
             var mod = ModStore.List().Find(m => m.Manifest.id == MapEditorSession.ModId);
             ModName = mod != null ? mod.Manifest.name : "";
             LevelData loaded = mod?.Manifest.levels != null && mod.Manifest.levels.Length > 0 ? mod.Manifest.levels[0] : null;
-            Data = loaded != null && LevelOps.Validate(loaded) == null ? loaded : LevelOps.New();
+            Data = loaded != null && LevelOps.Validate(loaded) == null ? loaded : OriginalSchool.Load();      // a new mod starts from the original Baldi school
             Data.title = string.IsNullOrEmpty(ModName) ? Data.title : ModName;
+            if (loaded == null) Dirty = true;
             StartLevel();
 
             previewRect = GameObject.CreatePrimitive(PrimitiveType.Quad); Destroy(previewRect.GetComponent<Collider>());
@@ -248,12 +249,21 @@ namespace Pepeyo.Modding
             LevelPlaySession.Begin(Data, MapEditorSession.ModId);
         }
 
+        /// <summary>Replaces the whole level (undoable): the original school, or an empty grid.</summary>
+        public void ReplaceLevel(bool original)
+        {
+            History.Push(Data);
+            Data = original ? OriginalSchool.Load() : LevelOps.New();
+            Data.title = string.IsNullOrEmpty(ModName) ? Data.title : ModName;
+            StartLevel(); Dirty = true; Say(original ? "Original school loaded." : "Blank level.");
+        }
+
         public void Reload()
         {
             var mod = ModStore.List().Find(m => m.Manifest.id == MapEditorSession.ModId);
             LevelData loaded = mod?.Manifest.levels != null && mod.Manifest.levels.Length > 0 ? mod.Manifest.levels[0] : null;
             History.Push(Data);
-            Data = loaded != null && LevelOps.Validate(loaded) == null ? loaded : LevelOps.New();
+            Data = loaded != null && LevelOps.Validate(loaded) == null ? loaded : OriginalSchool.Load();
             StartLevel(); Dirty = false; Say("Level loaded.");
         }
 

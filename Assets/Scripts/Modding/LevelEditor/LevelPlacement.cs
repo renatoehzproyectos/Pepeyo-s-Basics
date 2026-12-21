@@ -46,8 +46,8 @@ namespace Pepeyo.Modding
                 if (LevelOps.RoomAt(d, cell) != 1) return "Exits must open from the hall.";
                 ClearEdge(d, cell, dir); d.exits.Add(new LExit { type = "exit", position = cell, direction = dir }); return null;
             }
-            if (!otherHas) return "Doors and windows go between two rooms.";
-            if (LevelOps.RoomAt(d, cell) == LevelOps.RoomAt(d, other)) return "There is no wall between these cells.";
+            if (!otherHas) return "Doors and windows go between two cells.";
+            if (c.id == "window" && LevelOps.RoomAt(d, cell) == LevelOps.RoomAt(d, other)) return "A window needs a wall: put it between two rooms.";
             ClearEdge(d, cell, dir);
             if (c.id == "window") d.windows.Add(new LWindow { position = cell, direction = dir });
             else d.doors.Add(new LDoor { prefab = c.id, position = cell, direction = dir, roomId = LevelOps.RoomAt(d, cell) });
@@ -77,7 +77,7 @@ namespace Pepeyo.Modding
                 if (c.id == "random") d.itemSpawns.Add(new LItemSpawn { roomId = room, position = new Vector2(w.x, w.z), weight = 50 });
                 else d.items.Add(new LItem { roomId = room, item = c.id, position = new Vector2(w.x, w.z) });
             }
-            else d.objects.Add(new LObject { roomId = room, prefab = c.id, position = new Vector3(w.x, 0f, w.z), rotation = Quaternion.Euler(0, yaw, 0) });
+            else d.objects.Add(new LObject { roomId = room, prefab = c.id, position = new Vector3(w.x, LevelContent.BaseY(c.id), w.z), rotation = Quaternion.Euler(0, yaw, 0) });
             return null;
         }
 
@@ -118,7 +118,7 @@ namespace Pepeyo.Modding
                 case RefKind.Exit: return Edge(d.exits[r.index].position, d.exits[r.index].direction);
                 case RefKind.Item: return new Vector3(d.items[r.index].position.x, 0, d.items[r.index].position.y);
                 case RefKind.ItemSpawn: return new Vector3(d.itemSpawns[r.index].position.x, 0, d.itemSpawns[r.index].position.y);
-                case RefKind.Object: return d.objects[r.index].position;
+                case RefKind.Object: return new Vector3(d.objects[r.index].position.x, 0f, d.objects[r.index].position.z);
                 case RefKind.Notebook: return LevelOps.CellCenter(d.tileObjects[r.index].position);
                 case RefKind.Npc: return LevelOps.CellCenter(d.npcs[r.index].position);
                 case RefKind.Spawn: return LevelOps.CellCenter(LevelOps.CellOf(d.spawnPoint));
@@ -169,7 +169,7 @@ namespace Pepeyo.Modding
                         ushort room = LevelOps.RoomAt(d, cell); if (room == 0) return "Move it inside a room.";
                         if (r.kind == RefKind.Item) { d.items[r.index].position = new Vector2(w.x, w.z); d.items[r.index].roomId = room; }
                         else if (r.kind == RefKind.ItemSpawn) { d.itemSpawns[r.index].position = new Vector2(w.x, w.z); d.itemSpawns[r.index].roomId = room; }
-                        else { d.objects[r.index].position = new Vector3(w.x, 0, w.z); d.objects[r.index].roomId = room; }
+                        else { d.objects[r.index].position = new Vector3(w.x, d.objects[r.index].position.y, w.z); d.objects[r.index].roomId = room; }
                         return null;
                     }
                 case RefKind.Notebook:

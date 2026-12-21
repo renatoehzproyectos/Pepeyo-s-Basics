@@ -42,3 +42,11 @@ Objetivo: hacer mapas en Pepeyo se sienta igual que en LevelStudio. Convive con 
 - Luces y posters como herramientas del editor (el modelo y el builder ya los soportan).
 - Estructuras avanzadas y eventos aleatorios de LevelStudio (teletransportadores, ventilas, palancas).
 - Iconos finales en las fichas (ahora marcos de colores + texto, y sprites del Asset Library en items / notebooks / NPC).
+
+## Studio y Mod Manager (visuales)
+- El **Mod Manager** ahora es una cuadricula de fichas (una por mod, con ON / problemas) y un panel de acciones con fichas grandes: ON/OFF, EDIT, EXPORT, COPY, EARLIER/LATER (orden de carga), PROBLEMS, DELETE.
+- El **Studio** es solo visual: carril izquierdo (CHARACTERS / RULES / MAP / FINISH) y paginas de fichas. Se quito de Pepeyo's Basics todo el modo de texto
+  (Info, Dependencies, Library, Tuning, Guide, Check, Share y el "Expert text mode"); las dependencias y las comprobaciones siguen existiendo por dentro, pero se muestran como fichas (semaforo "ALL GOOD / n PROBLEMS").
+- **Reglas**: editor por bloques `1. WHEN` / `2. ONLY IF` / `3. DO THIS`; cada ajuste es una ficha con icono y se elige con selectores de imagenes (`ModCreatorRules.cs`).
+- **Mapa**: un mod nuevo abre el editor con el **mapa original de Baldi** (`Resources/OriginalSchoolLevel.json`, extraido de la escena School: 670 celdas, 16 salas, 23 puertas,
+  4 salidas, 279 muebles, 16 items, 7 notebooks y los 7 personajes). En SET puedes volver a "ORIGINAL SCHOOL" o empezar un "BLANK LEVEL".
