@@ -43,7 +43,7 @@ public class BaldiScript : MonoBehaviour
 		}
 		if (baldiTempAnger > 0f) //Slowly decrease Baldi's temporary anger over time.
 		{
-			baldiTempAnger -= 0.02f * Time.deltaTime;
+			baldiTempAnger -= tempAngerDecay * Time.deltaTime;
 		}
 		else
 		{
@@ -84,7 +84,7 @@ public class BaldiScript : MonoBehaviour
 		}
 		Vector3 direction = player.position - transform.position; 
 		RaycastHit raycastHit;
-		if (Physics.Raycast(transform.position + Vector3.up * 2f, direction, out raycastHit, float.PositiveInfinity, 769, QueryTriggerInteraction.Ignore) & raycastHit.transform.tag == "Player") //Create a raycast, if the raycast hits the player, Baldi can see the player
+		if (Physics.Raycast(transform.position + Vector3.up * sightHeight, direction, out raycastHit, float.PositiveInfinity, 769, QueryTriggerInteraction.Ignore) & raycastHit.transform.tag == "Player") //Create a raycast, if the raycast hits the player, Baldi can see the player
 		{
 			db = true;
 			TargetPlayer(); //Start attacking the player
@@ -98,13 +98,13 @@ public class BaldiScript : MonoBehaviour
 	{
 		wanderer.GetNewTarget(); //Get a new location
 		agent.SetDestination(wanderTarget.position); //Head towards the position of the wanderTarget object
-		coolDown = 1f; //Set the cooldown
+		coolDown = repathTime; //Set the cooldown
 		currentPriority = 0f;
 	}
 	public void TargetPlayer()
 	{
 		agent.SetDestination(player.position); //Target the player
-		coolDown = 1f;
+		coolDown = repathTime;
 		currentPriority = 0f;
 	}
 	private void Move()
@@ -113,7 +113,7 @@ public class BaldiScript : MonoBehaviour
 		{
 			Wander();
 		}
-		moveFrames = 10f;
+		moveFrames = slapFrames;
 		timeToMove = baldiWait - baldiTempAnger;
 		previous = transform.position; // Set previous to Baldi's current location
 		baldiAudio.PlayOneShot(slap); //Play the slap sound
@@ -137,11 +137,11 @@ public class BaldiScript : MonoBehaviour
 		}
 		}
 		baldiAnger += value; // Increase Baldi's anger by the value provided
-		if (baldiAnger < 0.5f) //Cap Baldi anger at a minimum of 0.5
+		if (baldiAnger < minAnger) //Cap Baldi anger at a minimum
 		{
-			baldiAnger = 0.5f;
+			baldiAnger = minAnger;
 		}
-		baldiWait = -3f * baldiAnger / (baldiAnger + 2f / baldiSpeedScale) + 3f; //Some formula I don't understand.
+		baldiWait = -waitMax * baldiAnger / (baldiAnger + 2f / baldiSpeedScale) + waitMax; //Some formula I don't understand.
 	}
 	public void GetTempAngry(float value)
 	{
@@ -183,6 +183,13 @@ public class BaldiScript : MonoBehaviour
 		antiHearingTime = t; //Set the time the tape's effect on baldi will last
 	}
 	public bool isClone;
+	[Header("Behaviour (editable in the Studio > GAME)")]
+	public float tempAngerDecay = 0.02f;   // how fast the temporary anger from wrong answers wears off, per second
+	public float repathTime = 1f;          // seconds before he can choose a new destination
+	public float slapFrames = 10f;         // how many physics frames he walks after each ruler slap
+	public float minAnger = 0.5f;          // his anger can never go below this
+	public float waitMax = 3f;             // seconds between slaps when his anger is 0 (it shrinks as he gets angrier)
+	public float sightHeight = 2f;         // height the "can I see the player" ray starts from
 	private static readonly List<BaldiScript> clones = new List<BaldiScript>();
 	public bool db;
 	[Expose("Base time", Min = 0f, Max = 60f, Group = "Baldi")]

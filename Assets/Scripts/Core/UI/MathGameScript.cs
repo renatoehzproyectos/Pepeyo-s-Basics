@@ -7,6 +7,10 @@ using UnityEngine.UI;
 
 public class MathGameScript : MonoBehaviour
 {
+	[Header("Rules (editable in the Studio > GAME)")]
+	public float wrongAnswerAnger = 1f;       // anger Baldi gains for a wrong answer
+	public float wrongAnswerTempAnger = 0.25f;// extra anger that wears off
+	public float perfectCalm = -1f;           // anger change after a perfect game (negative calms him)
     private void Start()
     {
         if (MobileInput.Enabled)
@@ -290,16 +294,16 @@ public class MathGameScript : MonoBehaviour
                 {
                     if (problem == 3)
                     {
-                        baldiScript.GetAngry(1f);
+                        baldiScript.GetAngry(wrongAnswerAnger);
                     }
                     else
                     {
-                        baldiScript.GetTempAngry(0.25f);
+                        baldiScript.GetTempAngry(wrongAnswerTempAnger);
                     }
                 }
                 else
                 {
-                    baldiScript.GetAngry(1f);
+                    baldiScript.GetAngry(wrongAnswerAnger);
                 }
                 ClearAudioQueue();
                 baldiAudio.Stop();
@@ -333,7 +337,7 @@ public class MathGameScript : MonoBehaviour
     {
         if (problemsWrong <= 0 & gc.mode == "endless")
         {
-            baldiScript.GetAngry(-1f);
+            baldiScript.GetAngry(perfectCalm);
         }
         gc.DeactivateLearningGame(gameObject);
     }

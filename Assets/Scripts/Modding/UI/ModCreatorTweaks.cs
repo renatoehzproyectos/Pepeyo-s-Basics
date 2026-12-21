@@ -81,6 +81,7 @@ namespace Pepeyo.Modding.UI
                 Line(l, "Pick a group, then the thing, then the setting. Changed settings show a check.", null);
                 return;
             }
+            if (tkGroup == "screen") { VisScreen(l); return; }
             Heading(l, TweakCatalog.GroupName(tkGroup));
             var tg = VisualKit.Grid(l, 140f, 130f);
             Tile(tg, "arrow_l", "ALL GROUPS", "b", () => { tkGroup = null; Rebuild(); }, null, 15);
@@ -128,27 +129,41 @@ namespace Pepeyo.Modding.UI
 
         private void EditTweak(TweakTargetInfo t, string comp, TweakMember mem, TweakOverride cur)
         {
-            string id = t.id;
+            string id = t.id, orig = t.DefaultOf(comp, mem.Name), label = mem.Label; Action reset = () => SetTweak(id, comp, mem.Name, null);
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
             switch (mem.Kind)
             {
                 case TweakKind.Bool:
-                    Pick(mem.Label, new[] { "true", "false", "original" }, s => s == "true" ? "YES / ON" : s == "false" ? "NO / OFF" : "ORIGINAL (undo)",
+                    Pick(label, new[] { "true", "false", "original" }, s => s == "true" ? "YES / ON" : s == "false" ? "NO / OFF" : "ORIGINAL (undo)",
                         s => SetTweak(id, comp, mem.Name, s == "original" ? null : s), s => VisualKit.Glyph(s == "true" ? "check" : s == "false" ? "trash" : "undo"));
                     return;
+                case TweakKind.Float:
+                case TweakKind.Int:
+                    {
+                        float o = 0f; bool hasO = orig != null && float.TryParse(orig, System.Globalization.NumberStyles.Float, ci, out o);
+                        float v = cur != null ? Num(cur.value, o) : o; var (mn, mx) = SensibleRange(hasO ? o : v, mem.Min, mem.Max);
+                        mn = Mathf.Min(mn, v); mx = Mathf.Max(mx, v); bool whole = mem.Kind == TweakKind.Int;
+                        NumberSheet(label, v, mn, mx, whole, orig, x => SetTweak(id, comp, mem.Name, whole ? Mathf.RoundToInt(x).ToString(ci) : TweakEngine.Format(x)), reset);
+                        return;
+                    }
                 case TweakKind.Color:
-                    Pick(mem.Label, Palette.Select(p => p[0]).Concat(new[] { "Custom colour", "original" }), s => s == "original" ? "ORIGINAL (undo)" : s,
-                        s =>
-                        {
-                            if (s == "original") { SetTweak(id, comp, mem.Name, null); return; }
-                            if (s == "Custom colour") { Ask("Colour as hex, like #FF8800 (or #FF880080 for see-through):", cur?.value ?? "#FFFFFF", v => ApplyTyped(id, comp, mem, v)); return; }
-                            SetTweak(id, comp, mem.Name, Palette.First(p => p[0] == s)[1]);
-                        },
-                        s => { var p = Palette.FirstOrDefault(x => x[0] == s); return p != null ? Swatch(p[1]) : VisualKit.Glyph(s == "original" ? "undo" : "pencil"); });
-                    return;
+                    {
+                        Color start = Color.white; var src = cur?.value ?? orig; if (src != null) ColorUtility.TryParseHtmlString(src, out start);
+                        ColorSheet(label, start, src != null, c => SetTweak(id, comp, mem.Name, "#" + ColorUtility.ToHtmlStringRGBA(c)), reset);
+                        return;
+                    }
+                case TweakKind.Vector2:
+                case TweakKind.Vector3:
+                    {
+                        int n = mem.Kind == TweakKind.Vector2 ? 2 : 3; var axes = new[] { "X", "Y", "Z" }.Take(n).ToArray();
+                        float[] start = new float[n], refs = new float[n];
+                        var oa = (orig ?? "").Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries); var ca = (cur?.value ?? orig ?? "").Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                        for (int i = 0; i < n; i++) { start[i] = i < ca.Length ? Num(ca[i], 0f) : 0f; refs[i] = i < oa.Length ? Num(oa[i], 0f) : start[i]; }
+                        VectorSheet(label, axes, start, refs, mem.Min, mem.Max, orig, v => SetTweak(id, comp, mem.Name, string.Join(", ", v.Select(x => F(x)))), reset);
+                        return;
+                    }
                 default:
-                    string hint = mem.Kind == TweakKind.Vector2 ? "x, y" : mem.Kind == TweakKind.Vector3 ? "x, y, z" : mem.Kind == TweakKind.String ? "text" : "a number" +
-                        (mem.Min > -999999f || mem.Max < 999999f ? " (" + F(Mathf.Max(mem.Min, -999999f)) + " to " + F(Mathf.Min(mem.Max, 999999f)) + ")" : "");
-                    Ask(mem.Label + ": type " + hint + ". Empty = back to original.", cur?.value ?? "", v => ApplyTyped(id, comp, mem, v));
+                    Ask(label + ": type the text. Empty = back to original.", cur?.value ?? orig ?? "", v => ApplyTyped(id, comp, mem, v));
                     return;
             }
         }

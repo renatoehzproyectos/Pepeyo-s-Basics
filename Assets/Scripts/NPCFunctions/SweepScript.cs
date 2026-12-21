@@ -3,12 +3,15 @@ using UnityEngine.AI;
 
 public class SweepScript : MonoBehaviour
 {
+	public float waitMin = 120f;   // fewest seconds he stays away
+	public float waitMax = 180f;   // most seconds he stays away
+	public int wanderCount = 5;    // how many places he sweeps before leaving
 	private void Start()
 	{
 		agent = GetComponent<NavMeshAgent>();
 		audioDevice = GetComponent<AudioSource>();
 		origin = transform.position;
-		waitTime = Random.Range(120f, 180f);
+		waitTime = Random.Range(waitMin, waitMax);
 	}
 	private void Update()
 	{
@@ -30,11 +33,11 @@ public class SweepScript : MonoBehaviour
 	}
 	private void FixedUpdate()
 	{
-		if ((double)agent.velocity.magnitude <= 0.1 & coolDown <= 0f & wanders < 5 & active) // If Gotta Sweep has roamed around the school 5 times
+		if ((double)agent.velocity.magnitude <= 0.1 & coolDown <= 0f & wanders < wanderCount & active) // If Gotta Sweep has roamed around the school 5 times
 		{
 			Wander(); // Wander
 		}
-		else if (wanders >= 5)
+		else if (wanders >= wanderCount)
 		{
 			GoHome(); // Go back to the closet
 		}
@@ -49,7 +52,7 @@ public class SweepScript : MonoBehaviour
 	private void GoHome()
 	{
 		agent.SetDestination(origin);
-		waitTime = Random.Range(120f, 180f);
+		waitTime = Random.Range(waitMin, waitMax);
 		wanders = 0;
 		active = false;
 	}

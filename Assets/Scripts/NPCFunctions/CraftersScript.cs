@@ -3,6 +3,8 @@ using UnityEngine.AI;
 
 public class CraftersScript : MonoBehaviour
 {
+	public float speedUp = 60f;    // how quickly he speeds up while chasing
+	public float showDelay = 3f;   // seconds before he appears once he decides to
 	private void Start()
 	{
 		agent = GetComponent<NavMeshAgent>(); // Defines the nav mesh agent
@@ -42,7 +44,7 @@ public class CraftersScript : MonoBehaviour
 		}
 		else
 		{
-			agent.speed = agent.speed + 60f * Time.deltaTime; // Increase the speed
+			agent.speed = agent.speed + speedUp * Time.deltaTime; // Increase the speed
 			TargetPlayer(); // Target the player
 			if (!audioDevice.isPlaying) //If the sound is not already playing
 			{
@@ -73,7 +75,7 @@ public class CraftersScript : MonoBehaviour
 			agent.SetDestination(location);
 			if (flee)
 			{
-				forceShowTime = 3f; // Make arts appear in 3 seconds
+				forceShowTime = showDelay; // Make arts appear in 3 seconds
 			}
 		}
 	}

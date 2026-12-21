@@ -110,9 +110,9 @@ namespace Pepeyo.Modding.UI
             Prop(g, CondGlyph(c.type), "TYPE", LogicSchema.Label(c.type), () => Pick("What must be true?", LogicSchema.Conditions, LogicSchema.Label, t => { ResetCond(c, t); Commit(); }, t => VisualKit.Glyph(CondGlyph(t))));
             switch (c.type)
             {
-                case LogicSchema.CondNotebooks: Prop(g, "notebook", "NOTEBOOKS", c.value, () => Ask("Notebooks needed:", c.value, v => { c.value = v.Trim(); Commit(); })); break;
-                case LogicSchema.CondChance: Prop(g, "star", "CHANCE %", c.value, () => Ask("Chance in % (0-100):", c.value, v => { c.value = v.Trim(); Commit(); })); break;
-                case LogicSchema.CondSeconds: Prop(g, "gear", "SECONDS", c.value, () => Ask("Seconds since the game started:", c.value, v => { c.value = v.Trim(); Commit(); })); break;
+                case LogicSchema.CondNotebooks: Prop(g, "notebook", "NOTEBOOKS", c.value, () => RuleNumber("Notebooks needed", c.value, 0, 20, true, 1, v => { c.value = v; Commit(); })); break;
+                case LogicSchema.CondChance: Prop(g, "star", "CHANCE %", c.value, () => RuleNumber("Chance in %", c.value, 0, 100, true, 50, v => { c.value = v; Commit(); })); break;
+                case LogicSchema.CondSeconds: Prop(g, "gear", "SECONDS", c.value, () => RuleNumber("Seconds since the game started", c.value, 0, 600, true, 30, v => { c.value = v; Commit(); })); break;
                 case LogicSchema.CondItem: Prop(g, "itemspawn", "ITEM", LogicSchema.ItemName(c.value), () => PickItem(id => { c.value = id; Commit(); })); break;
                 case LogicSchema.CondEntityExists:
                     Prop(g, "head", "WHO", c.entity, () => Pick("Which one?", EntityChoices(false), Who, id => { c.entity = id; Commit(); }, EntityThumb), EntityThumb(c.entity)); break;
@@ -159,14 +159,14 @@ namespace Pepeyo.Modding.UI
                     Prop(g, "pencil", "NEW VALUE", a.value, () => Ask("New value:", a.value ?? "1", v => { a.value = v.Trim(); Commit(); })); break;
                 case LogicSchema.ActMessage:
                     Prop(g, "text", "TEXT", a.value, () => Ask("Message to show:", a.value ?? "", v => { a.value = v; Commit(); }));
-                    Prop(g, "gear", "SECONDS", F(a.amount), () => Ask("Seconds (1-30):", F(a.amount), v => { a.amount = Num(v, 4f); Commit(); })); break;
+                    Prop(g, "gear", "SECONDS", F(a.amount), () => RuleNumber("Seconds to show it", F(a.amount), 1, 30, false, 4f, v => { a.amount = Num(v, 4f); Commit(); })); break;
                 case LogicSchema.ActSound:
                     Prop(g, "speaker", "SOUND", a.value, () => Pick("Which sound?", SoundChoices(), s2 => s2.EndsWith(".wav") ? "[mod]  " + s2 : s2, s2 => { a.value = s2; Commit(); }, s2 => VisualKit.Glyph("speaker")));
-                    Prop(g, "gear", "VOLUME", F(a.amount <= 0f ? 1f : a.amount), () => Ask("Volume 0 to 1:", F(a.amount <= 0f ? 1f : a.amount), v => { a.amount = Mathf.Clamp01(Num(v, 1f)); Commit(); }));
+                    Prop(g, "gear", "VOLUME", F(a.amount <= 0f ? 1f : a.amount), () => RuleNumber("Volume", F(a.amount <= 0f ? 1f : a.amount), 0, 1, false, 1f, v => { a.amount = Mathf.Clamp01(Num(v, 1f)); Commit(); }));
                     WhereTiles(g, r, a, index, true); break;
                 case LogicSchema.ActItem: Prop(g, "itemspawn", "ITEM", LogicSchema.ItemName(a.value), () => PickItem(id => { a.value = id; Commit(); })); break;
                 case LogicSchema.ActNotebook:
-                    Prop(g, "notebook", "HOW MANY", F(a.amount <= 0f ? 1f : a.amount), () => Ask("Notebooks to count (1-10):", F(a.amount <= 0f ? 1f : a.amount), v => { a.amount = Mathf.Clamp(Num(v, 1f), 1f, 10f); Commit(); })); break;
+                    Prop(g, "notebook", "HOW MANY", F(a.amount <= 0f ? 1f : a.amount), () => RuleNumber("Notebooks to count", F(a.amount <= 0f ? 1f : a.amount), 1, 10, true, 1f, v => { a.amount = Mathf.Clamp(Num(v, 1f), 1f, 10f); Commit(); })); break;
                 case LogicSchema.ActLock:
                 case LogicSchema.ActUnlock:
                     Prop(g, "door_standard", "DOOR", a.entity, () =>
@@ -175,7 +175,7 @@ namespace Pepeyo.Modding.UI
                         if (doors.Count > 0) Pick("Which door?", doors, s2 => s2, id => { a.entity = id; Commit(); }, VisualKit.StudioIcon);
                         else Ask("Door id (for example Door_01):", a.entity, v => { a.entity = v.Trim(); Commit(); });
                     });
-                    if (a.type == LogicSchema.ActLock) Prop(g, "gear", "SECONDS", F(a.amount), () => Ask("Seconds locked:", F(a.amount), v => { a.amount = Num(v, 15f); Commit(); }));
+                    if (a.type == LogicSchema.ActLock) Prop(g, "gear", "SECONDS", F(a.amount), () => RuleNumber("Seconds locked", F(a.amount), 1, 120, true, 15f, v => { a.amount = Num(v, 15f); Commit(); }));
                     break;
                 case LogicSchema.ActLog: Prop(g, "info", "MESSAGE", a.value, () => Ask("Message:", a.value ?? "", v => { a.value = v; Commit(); })); break;
             }

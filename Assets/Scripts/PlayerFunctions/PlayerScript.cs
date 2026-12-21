@@ -30,7 +30,7 @@ public class PlayerScript : MonoBehaviour
 		{
 			gc.LockMouse();
 		}
-		if (jumpRope & (transform.position - frozenPosition).magnitude >= 1f) // If the player moves, deactivate the jumprope minigame
+		if (jumpRope & (transform.position - frozenPosition).magnitude >= jumpRopeBreakDistance) // If the player moves, deactivate the jumprope minigame
 		{
 			DeactivateJumpRope();
 		}
@@ -75,7 +75,7 @@ public class PlayerScript : MonoBehaviour
 				sensitivity = 1f;
 				if (cc.velocity.magnitude > 0.1f & !hugging & !sweeping)
 				{
-					ResetGuilt("running", 0.1f);
+					ResetGuilt("running", runGuilt);
 				}
 			}
 			else
@@ -103,17 +103,18 @@ public class PlayerScript : MonoBehaviour
 				sensitivity = 1f;
 			}
 		}
+		isRunning = playerSpeed == runSpeed && cc.velocity.magnitude > 0.1f;
 		playerSpeed *= Time.deltaTime;
 		moveDirection = (movement + lateralMovement).normalized * playerSpeed * sensitivity;
 		if (!(!jumpRope & !sweeping & !hugging))
 		{
 			if (sweeping && !bootsActive)
 			{
-				moveDirection = gottaSweep.velocity * Time.deltaTime + moveDirection * 0.3f;
+				moveDirection = gottaSweep.velocity * Time.deltaTime + moveDirection * sweepSlowFactor;
 			}
 			else if (hugging && !bootsActive)
 			{
-				moveDirection = (firstPrize.velocity * 1.2f * Time.deltaTime + (new Vector3(firstPrizeTransform.position.x, height, firstPrizeTransform.position.z) + new Vector3((float)Mathf.RoundToInt(firstPrizeTransform.forward.x), 0f, (float)Mathf.RoundToInt(firstPrizeTransform.forward.z)) * 3f - transform.position)) * (float)principalBugFixer;
+				moveDirection = (firstPrize.velocity * hugSpeedFactor * Time.deltaTime + (new Vector3(firstPrizeTransform.position.x, height, firstPrizeTransform.position.z) + new Vector3((float)Mathf.RoundToInt(firstPrizeTransform.forward.x), 0f, (float)Mathf.RoundToInt(firstPrizeTransform.forward.z)) * hugDistance - transform.position)) * (float)principalBugFixer;
 			}
 			else if (jumpRope)
 			{
@@ -130,9 +131,9 @@ public class PlayerScript : MonoBehaviour
 			{
 				stamina -= staminaRate * Time.deltaTime;
 			}
-			if (stamina < 0f & stamina > -5f)
+			if (stamina < 0f & stamina > exhaustedFloor)
 			{
-				stamina = -5f;
+				stamina = exhaustedFloor;
 			}
 		}
 		else if (stamina < maxStamina)
@@ -225,7 +226,7 @@ public class PlayerScript : MonoBehaviour
 	}
 	private IEnumerator BootTimer()
 	{
-		float time = 15f;
+		float time = bootsDuration;
 		while (time > 0f)
 		{
 			time -= Time.deltaTime;
@@ -256,6 +257,15 @@ public class PlayerScript : MonoBehaviour
 	public float walkSpeed;
 	[Expose("Run speed", Min = 0f, Max = 500f, Group = "Player")]
 	public float runSpeed;
+	[Header("Behaviour (editable in the Studio > GAME)")]
+	public bool isRunning;                  // true while moving at run speed (read by the camera effects)
+	public float runGuilt = 0.1f;           // how much guilt running adds each time
+	public float sweepSlowFactor = 0.3f;    // how much of your speed is left while Gotta Sweep pushes you
+	public float hugSpeedFactor = 1.2f;     // how fast 1st Prize drags you
+	public float hugDistance = 3f;          // how far in front of 1st Prize you are held
+	public float exhaustedFloor = -5f;      // how low stamina falls when you run out (you wait until it climbs back to 0)
+	public float jumpRopeBreakDistance = 1f;// how far you can be pushed before the jump rope game ends
+	public float bootsDuration = 15f;       // seconds the Big Boots last
 	[Expose("Slow speed", Min = 0f, Max = 500f, Group = "Player")]
 	public float slowSpeed;
 	[Expose("Max stamina", Min = 1f, Max = 10000f, Group = "Player")]

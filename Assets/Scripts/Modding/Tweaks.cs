@@ -29,7 +29,22 @@ namespace Pepeyo.Modding
         public string Name, Label; public TweakKind Kind; public float Min = -1000000f, Max = 1000000f;
     }
 
-    [Serializable] public class TweakTargetInfo { public string id, label, group; public string[] comps; }
+    [Serializable]
+    public class TweakTargetInfo
+    {
+        public string id, label, group, canvas; public string[] comps;
+        public string[] defKeys, defVals;                    // original values ("PlayerScript.walkSpeed" -> "15")
+        public bool hasRect;                                 // screen elements: where they sit on the 16:9 screen, in canvas units
+        public float cw, ch, rx, ry, rw, rh, apx, apy, sdx, sdy, pvx, pvy;
+        public bool IsCanvasRoot => hasRect && rx <= 0.01f && ry <= 0.01f && rw >= cw - 0.01f && rh >= ch - 0.01f;
+        public string DefaultOf(string component, string member)
+        {
+            if (defKeys == null) return null;
+            string k = component + "." + member;
+            for (int i = 0; i < defKeys.Length && i < defVals.Length; i++) if (defKeys[i] == k) return defVals[i];
+            return null;
+        }
+    }
     [Serializable] public class TweakCatalogData { public TweakTargetInfo[] targets; }
 
     /// <summary>Resources/TweakCatalog.json: every object of the game that the GAME page lists (built from the School scene).</summary>

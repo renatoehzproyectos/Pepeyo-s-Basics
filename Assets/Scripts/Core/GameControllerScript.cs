@@ -20,7 +20,7 @@ public class GameControllerScript : MonoBehaviour
 		LockMouse(); //Prevent the mouse from moving
 		UpdateNotebookCount(); //Update the notebook count
 		itemSelected = 0; //Set selection to item slot 0(the first item slot)
-		gameOverDelay = 0.5f;
+		gameOverDelay = gameOverStartDelay;
 		EventBus.Publish(GameEvents.GameStart);
 	}
 	private void Update()
@@ -270,9 +270,9 @@ public class GameControllerScript : MonoBehaviour
 		learningActive = false;
 		Destroy(subject);
 		LockMouse(); //Prevent the mouse from moving
-		if (player.stamina < 100f) //Reset Stamina
+		if (player.stamina < notebookStamina) //Reset Stamina
 		{
-			player.stamina = 100f;
+			player.stamina = notebookStamina;
 		}
 		if (!spoopMode) //If it isn't spoop mode, play the school music
 		{
@@ -345,7 +345,7 @@ public class GameControllerScript : MonoBehaviour
 		{
 			if (item[itemSelected] == 1)
 			{
-				player.stamina = player.maxStamina * 2f;
+				player.stamina = player.maxStamina * zestyStaminaMultiplier;
 				ResetItem();
 				//player.ResetGuilt("food", 3f);
 			}
@@ -353,9 +353,9 @@ public class GameControllerScript : MonoBehaviour
 			{
 				Ray ray = MobileInput.AimRay(Camera.main);
 				RaycastHit raycastHit;
-				if (Physics.Raycast(ray, out raycastHit) && (raycastHit.collider.tag == "SwingingDoor" & Vector3.Distance(playerTransform.position, raycastHit.transform.position) <= 10f))
+				if (Physics.Raycast(ray, out raycastHit) && (raycastHit.collider.tag == "SwingingDoor" & Vector3.Distance(playerTransform.position, raycastHit.transform.position) <= interactReach))
 				{
-					raycastHit.collider.gameObject.GetComponent<SwingingDoorScript>().LockDoor(15f);
+					raycastHit.collider.gameObject.GetComponent<SwingingDoorScript>().LockDoor(doorLockSeconds);
 					ResetItem();
 				}
 			}
@@ -363,7 +363,7 @@ public class GameControllerScript : MonoBehaviour
 			{
 				Ray ray2 = MobileInput.AimRay(Camera.main);
 				RaycastHit raycastHit2;
-				if (Physics.Raycast(ray2, out raycastHit2) && (raycastHit2.collider.tag == "Door" & Vector3.Distance(playerTransform.position, raycastHit2.transform.position) <= 10f))
+				if (Physics.Raycast(ray2, out raycastHit2) && (raycastHit2.collider.tag == "Door" & Vector3.Distance(playerTransform.position, raycastHit2.transform.position) <= interactReach))
 				{
 					DoorScript component = raycastHit2.collider.gameObject.GetComponent<DoorScript>();
 					if (component.DoorLocked)
@@ -378,7 +378,7 @@ public class GameControllerScript : MonoBehaviour
 			{
 				Instantiate<GameObject>(bsodaSpray, playerTransform.position, cameraTransform.rotation);
 				ResetItem();
-				player.ResetGuilt("drink", 1f);
+				player.ResetGuilt("drink", drinkGuilt);
 				audioDevice.PlayOneShot(aud_Soda);
 			}
 			else if (item[itemSelected] == 5)
@@ -387,17 +387,17 @@ public class GameControllerScript : MonoBehaviour
 				RaycastHit raycastHit3;
 				if (Physics.Raycast(ray3, out raycastHit3))
 				{
-					if (raycastHit3.collider.name == "BSODAMachine" & Vector3.Distance(playerTransform.position, raycastHit3.transform.position) <= 10f)
+					if (raycastHit3.collider.name == "BSODAMachine" & Vector3.Distance(playerTransform.position, raycastHit3.transform.position) <= interactReach)
 					{
 						ResetItem();
 						CollectItem(4);
 					}
-					else if (raycastHit3.collider.name == "ZestyMachine" & Vector3.Distance(playerTransform.position, raycastHit3.transform.position) <= 10f)
+					else if (raycastHit3.collider.name == "ZestyMachine" & Vector3.Distance(playerTransform.position, raycastHit3.transform.position) <= interactReach)
 					{
 						ResetItem();
 						CollectItem(1);
 					}
-					else if (raycastHit3.collider.name == "PayPhone" & Vector3.Distance(playerTransform.position, raycastHit3.transform.position) <= 10f)
+					else if (raycastHit3.collider.name == "PayPhone" & Vector3.Distance(playerTransform.position, raycastHit3.transform.position) <= interactReach)
 					{
 						raycastHit3.collider.gameObject.GetComponent<TapePlayerScript>().Play();
 						ResetItem();
@@ -408,7 +408,7 @@ public class GameControllerScript : MonoBehaviour
 			{
 				Ray ray4 = MobileInput.AimRay(Camera.main);
 				RaycastHit raycastHit4;
-				if (Physics.Raycast(ray4, out raycastHit4) && (raycastHit4.collider.name == "TapePlayer" & Vector3.Distance(playerTransform.position, raycastHit4.transform.position) <= 10f))
+				if (Physics.Raycast(ray4, out raycastHit4) && (raycastHit4.collider.name == "TapePlayer" & Vector3.Distance(playerTransform.position, raycastHit4.transform.position) <= interactReach))
 				{
 					raycastHit4.collider.gameObject.GetComponent<TapePlayerScript>().Play();
 					ResetItem();
@@ -418,7 +418,7 @@ public class GameControllerScript : MonoBehaviour
 			//{
 				//Ray ray4 = MobileInput.AimRay(Camera.main);
 				//RaycastHit raycastHit4;
-				//if (Physics.Raycast(ray4, out raycastHit4) && (raycastHit4.collider.name == "TapePlayer" & Vector3.Distance(playerTransform.position, raycastHit4.transform.position) <= 10f))
+				//if (Physics.Raycast(ray4, out raycastHit4) && (raycastHit4.collider.name == "TapePlayer" & Vector3.Distance(playerTransform.position, raycastHit4.transform.position) <= interactReach))
 				//{
 					//raycastHit4.collider.gameObject.GetComponent<TapePlayerRecordingsScript>().Play();
 					//ResetItem();
@@ -434,7 +434,7 @@ public class GameControllerScript : MonoBehaviour
 			{
 				Ray ray5 = MobileInput.AimRay(Camera.main);
 				RaycastHit raycastHit5;
-				if (Physics.Raycast(ray5, out raycastHit5) && (raycastHit5.collider.tag == "Door" & Vector3.Distance(playerTransform.position, raycastHit5.transform.position) <= 10f))
+				if (Physics.Raycast(ray5, out raycastHit5) && (raycastHit5.collider.tag == "Door" & Vector3.Distance(playerTransform.position, raycastHit5.transform.position) <= interactReach))
 				{
 					raycastHit5.collider.gameObject.GetComponent<DoorScript>().SilenceDoor();
 					ResetItem();
@@ -513,11 +513,11 @@ public class GameControllerScript : MonoBehaviour
 	{
 		playerCharacter.enabled = false;
 		playerCollider.enabled = false;
-		int teleports = Random.Range(12, 16);
+		int teleports = Random.Range(teleportMinCount, teleportMaxCount);
 		int teleportCount = 0;
-		float baseTime = 0.2f;
+		float baseTime = teleportFirstDelay;
 		float currentTime = baseTime;
-		float increaseFactor = 1.1f;
+		float increaseFactor = teleportSlowdown;
 		while (teleportCount < teleports)
 		{
 			currentTime -= Time.deltaTime;
@@ -634,7 +634,19 @@ public class GameControllerScript : MonoBehaviour
 	public RectTransform boots;
 	public string mode;
 	public int notebooks;
-	public int requiredNotebooks = 7;   // 7 in the School; the Level Editor sets it to the number of notebooks in the level
+	public int requiredNotebooks = 7;
+	[Header("Game rules (editable in the Studio > GAME)")]
+	public float gameOverStartDelay = 0.5f;   // seconds before the game over screen starts to move
+	public float notebookStamina = 100f;      // stamina you are given back when you take a notebook
+	public float zestyStaminaMultiplier = 2f; // Energy Zesty Bar: stamina = max stamina x this
+	public float doorLockSeconds = 15f;       // how long the Yellow Door Lock keeps a door shut
+	public float interactReach = 10f;         // how close you must be to use doors, machines, phones and the tape player
+	public float drinkGuilt = 1f;             // guilt added by drinking from a fountain
+	public int teleportMinCount = 12;         // Teleporter: fewest jumps
+	public int teleportMaxCount = 16;         // Teleporter: most jumps (the number is not included)
+	public float teleportFirstDelay = 0.2f;   // Teleporter: time of the first jump
+	public float teleportSlowdown = 1.1f;     // Teleporter: each jump waits this much longer than the last
+   // 7 in the School; the Level Editor sets it to the number of notebooks in the level
 	public int failedNotebooks;
 	public bool spoopMode;
 	public bool finaleMode;

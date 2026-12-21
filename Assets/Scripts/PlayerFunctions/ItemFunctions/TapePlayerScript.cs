@@ -2,6 +2,7 @@
 
 public class TapePlayerScript : MonoBehaviour
 {
+	public float tapeSeconds = 30f;   // how long Baldi cannot hear after the tape plays
 	private void Start()
 	{
 		audioDevice = GetComponent<AudioSource>();
@@ -21,7 +22,7 @@ public class TapePlayerScript : MonoBehaviour
 	{
 		sprite.sprite = closedSprite;
 		audioDevice.Play();
-		if (baldi.isActiveAndEnabled) baldi.ActivateAntiHearing(30f);
+		if (baldi.isActiveAndEnabled) baldi.ActivateAntiHearing(tapeSeconds);
 	}
 	public Sprite closedSprite;
 	public SpriteRenderer sprite;

@@ -3,6 +3,10 @@ using UnityEngine.AI;
 
 public class PlaytimeScript : MonoBehaviour
 {
+	public float sightRange = 80f;   // how far away she can see you
+	public float restSeconds = 15f;  // how long she rests after a game
+	public float chaseSpeed = 15f;   // walking speed
+	public float rushSpeed = 20f;    // speed when she rushes you
 	private void Start()
 	{
 		agent = GetComponent<NavMeshAgent>(); //Get AI Agent
@@ -31,7 +35,7 @@ public class PlaytimeScript : MonoBehaviour
 		{
 			Vector3 direction = player.position - transform.position;
 			RaycastHit raycastHit;
-			if (Physics.Raycast(transform.position, direction, out raycastHit, float.PositiveInfinity, 769, QueryTriggerInteraction.Ignore) & raycastHit.transform.tag == "Player" & (transform.position - player.position).magnitude <= 80f & playCool <= 0f)
+			if (Physics.Raycast(transform.position, direction, out raycastHit, float.PositiveInfinity, 769, QueryTriggerInteraction.Ignore) & raycastHit.transform.tag == "Player" & (transform.position - player.position).magnitude <= sightRange & playCool <= 0f)
 			{
 				playerSeen = true; //If playtime sees the player, she chases after them
 				TargetPlayer();
@@ -55,14 +59,14 @@ public class PlaytimeScript : MonoBehaviour
 			}
 			jumpRopeStarted = true;
 			agent.speed = 0f;
-			playCool = 15f;
+			playCool = restSeconds;
 		}
 	}
 	private void Wander()
 	{
 		wanderer.GetNewTargetHallway();
 		agent.SetDestination(wanderTarget.position);
-		agent.speed = 15f;
+		agent.speed = chaseSpeed;
 		playerSpotted = false;
 		audVal = Mathf.RoundToInt(Random.Range(0f, 1f));
 		if (!audioDevice.isPlaying)
@@ -75,7 +79,7 @@ public class PlaytimeScript : MonoBehaviour
 	{
 		animator.SetBool("disappointed", false); //No longer be sad
 		agent.SetDestination(player.position); // Go after the player
-		agent.speed = 20f; // Speed up
+		agent.speed = rushSpeed; // Speed up
 		coolDown = 0.2f;
 		if (!playerSpotted)
 		{

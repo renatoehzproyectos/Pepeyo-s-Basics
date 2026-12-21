@@ -3,6 +3,7 @@ using UnityEngine.AI;
 
 public class PrincipalScript : MonoBehaviour
 {
+	public float ruleBreakSeconds = 0.5f;   // how long he must watch you break a rule before he reacts
 	private void Start()
 	{
 		agent = GetComponent<NavMeshAgent>(); //Get the agent
@@ -14,7 +15,7 @@ public class PrincipalScript : MonoBehaviour
 		if (seesRuleBreak)
 		{
 			timeSeenRuleBreak += 1f * Time.deltaTime;
-			if ((double)timeSeenRuleBreak >= 0.5 & !angry) // If the principal sees the player break a rule for more then 1/2 of a second
+			if ((double)timeSeenRuleBreak >= ruleBreakSeconds & !angry) // If the principal sees the player break a rule for more then 1/2 of a second
 			{
 				angry = true;
 				seesRuleBreak = false;

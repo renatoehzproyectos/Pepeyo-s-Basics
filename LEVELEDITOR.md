@@ -59,3 +59,12 @@ Objetivo: hacer mapas en Pepeyo se sienta igual que en LevelStudio. Convive con 
 - Es solo datos (`ModManifest.tweaks`: objetivo + componente + ajuste + valor), validado por `ModValidator`; un mod descargado no puede ejecutar codigo. Se aplica 2 frames despues de cargar la escena (y otra vez al jugar un nivel propio).
 - Limite honesto: lo que el codigo original tiene "quemado" dentro de las funciones (constantes en medio del codigo) no aparece hasta convertirlo en campo publico. Cualquier campo publico nuevo que agregues a un script aparece solo en la pagina GAME.
 - Los textos del HUD que el propio juego reescribe cada frame (por ejemplo el contador de notebooks) pueden volver a su valor; cambia mejor su posicion, tamano o color.
+
+## GAME interactivo (sin escribir coordenadas)
+- **Editor de pantalla** (GAME > THE SCREEN): una vista 16:9 con cada pieza de la interfaz como una caja. Tocas una caja para elegirla, la **arrastras** para moverla y arrastras la **esquina naranja** para cambiar su tamano.
+  Debajo: HIDE/SHOW, BIGGER/SMALLER, COLOUR, TEXT, TEXT SIZE, MORE SETTINGS y PUT BACK. Pestanas: IN GAME, PAUSE MENU, JUMP ROPE, HIGH SCORE. (`ModCreatorScreen.cs`, posiciones calculadas de la escena en `TweakCatalog.json`).
+- **Deslizadores** en lugar de teclear: numeros (con `-`, `+`, HALF, DOUBLE y ORIGINAL), colores (RGBA + paleta) y vectores (un deslizador por eje). Muestran el valor original del juego. Tambien en las reglas
+  (probabilidad, segundos, volumen, notebooks...). (`ModCreatorSheets.cs`)
+- **Constantes del codigo ahora editables** (aparecen solas en GAME): Baldi (caida de enojo, tiempo entre golpes, enojo minimo, altura de vision...), jugador (culpa al correr, lentitud de Gotta Sweep, abrazo de 1st Prize, agotamiento,
+  duracion de botas...), camara (angulo de mirar atras, **balanceo de cabeza**, **mas campo de vision al correr**), reglas del juego (stamina de notebook y Zesty Bar, alcance de interaccion, bloqueo de puertas, teletransportador, culpa al beber),
+  minijuego (enojo por respuesta mala/perfecta), cinta (segundos), Principal, Playtime, Arts & Crafters, Gotta Sweep y Bully.

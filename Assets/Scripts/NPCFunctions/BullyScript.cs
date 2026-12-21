@@ -2,10 +2,14 @@
 
 public class BullyScript : MonoBehaviour
 {
+	public float waitMin = 60f;       // fewest seconds before he comes back
+	public float waitMax = 120f;      // most seconds before he comes back
+	public float stayMax = 180f;      // seconds in the school before he leaves
+	public float personalSpace = 20f; // he moves away if you are closer than this
 	private void Start()
 	{
 		audioDevice = GetComponent<AudioSource>(); //Get the Audio Source
-		waitTime = Random.Range(60f, 120f); //Set the amount of time before the bully appears again
+		waitTime = Random.Range(waitMin, waitMax); //Set the amount of time before the bully appears again
 	}
 	private void Update()
 	{
@@ -20,7 +24,7 @@ public class BullyScript : MonoBehaviour
 		if (active) //If the Bully is on the map
 		{
 			activeTime += Time.deltaTime; //Increase active time
-			if (activeTime >= 180f & (transform.position - player.position).magnitude >= 120f) //If the bully has been in the map for a long time and the player is far away
+			if (activeTime >= stayMax & (transform.position - player.position).magnitude >= 120f) //If the bully has been in the map for a long time and the player is far away
 			{
 				Reset(); //Reset the bully
 			}
@@ -49,7 +53,7 @@ public class BullyScript : MonoBehaviour
 	{
 		wanderer.GetNewTargetHallway(); //Get a hallway position
 		transform.position = wanderTarget.position + new Vector3(0f, 5f, 0f); // Go to the wanderTarget + 5 on the Y axis
-		while ((transform.position - player.position).magnitude < 20f) // While the Bully is close to the player
+		while ((transform.position - player.position).magnitude < personalSpace) // While the Bully is close to the player
 		{
 			wanderer.GetNewTargetHallway(); //Get a new target
 			transform.position = wanderTarget.position + new Vector3(0f, 5f, 0f);// Go to the wanderTarget + 5 on the Y axis
@@ -88,7 +92,7 @@ public class BullyScript : MonoBehaviour
 	private void Reset()
 	{
 		transform.position = transform.position - new Vector3(0f, 20f, 0f); // Go to X: 0, Y: 20, Z: 20
-		waitTime = Random.Range(60f, 120f); //Set the amount of time before the bully appears again
+		waitTime = Random.Range(waitMin, waitMax); //Set the amount of time before the bully appears again
 		active = false; //Set active to false
 		activeTime = 0f; //Reset active time
 		spoken = false; //Reset spoken
