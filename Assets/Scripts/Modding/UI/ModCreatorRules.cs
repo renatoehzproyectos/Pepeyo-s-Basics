@@ -264,6 +264,7 @@ namespace Pepeyo.Modding.UI
                     Prop(g, "gear", "EFFECT", a.key, () => Pick("Which effect?", ModCameraFx.Effects, s2 => s2, k => { a.key = k; Commit(); }));
                     Field(g, "STRENGTH (0=off)", F(a.amount), v => a.amount = Num(v, 1f)); Field(g, "SECONDS (0=stays)", a.value, v => a.value = v);
                     Field(g, "TINT COLOR", a.color, v => a.color = v); break;
+                case LogicSchema.ActCatch: Field(g, "CATCH (on/off)", a.value, v => a.value = v); break;
                 case LogicSchema.ActLog: Prop(g, "info", "MESSAGE", a.value, () => Ask("Message:", a.value ?? "", v => { a.value = v; Commit(); })); break;
             }
             Tile(g, "trash", "REMOVE", "n", () => { r.actions = acts.Where(x => x != a).ToArray(); selAct = -1; Commit(); });

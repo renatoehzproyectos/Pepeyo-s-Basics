@@ -142,9 +142,10 @@ public class PlayerScript : MonoBehaviour
 		}
 		staminaBar.value = stamina / maxStamina * 100f;
 	}
+	[System.NonSerialized] public bool catchDisabled; // set by the "catch ends the game" rule action
 	private void OnTriggerEnter(Collider other)
 	{
-		if (other.transform.name == "Baldi" & !gc.debugMode)
+		if (other.transform.name == "Baldi" & !gc.debugMode & !catchDisabled)
 		{
 			gameOver = true;
 			RenderSettings.skybox = blackSky; //Sets the skybox black

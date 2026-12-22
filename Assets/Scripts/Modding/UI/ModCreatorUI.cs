@@ -438,6 +438,7 @@ namespace Pepeyo.Modding.UI
                 case LogicSchema.ActTween: return a.entity + " " + a.key + " " + a.value;
                 case LogicSchema.ActPush: case LogicSchema.ActFreeze: case LogicSchema.ActShoot: case LogicSchema.ActJump: case LogicSchema.ActDrive: return a.entity;
                 case LogicSchema.ActBar: case LogicSchema.ActButton: case LogicSchema.ActGiveModItem: case LogicSchema.ActPickup: case LogicSchema.ActScreen: return a.key;
+                case LogicSchema.ActCatch: return a.value;
                 case LogicSchema.ActCutscene: return (a.files?.Length ?? 0) + " frames";
                 case LogicSchema.ActNotebook: return "x" + (a.amount <= 0f ? 1 : Mathf.RoundToInt(a.amount));
                 default: return a.entity;
@@ -516,6 +517,7 @@ namespace Pepeyo.Modding.UI
                 case LogicSchema.ActButton: a.key = "USE"; a.value = "E"; a.x = 0.9f; a.y = 0.45f; break;
                 case LogicSchema.ActGiveModItem: a.key = "My item"; a.amount = 1f; break;
                 case LogicSchema.ActPickup: a.key = "My item"; a.amount = 1f; a.atEntity = "Player"; a.offsetX = 8f; break;
+                case LogicSchema.ActCatch: a.value = "off"; break;
                 case LogicSchema.ActCutscene: a.amount = 1f; a.x = 1f; break;
                 case LogicSchema.ActScreen: a.key = "grayscale"; a.amount = 1f; a.value = "0"; a.color = "#FF0000"; break;
             }

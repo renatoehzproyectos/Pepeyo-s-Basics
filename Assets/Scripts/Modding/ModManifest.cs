@@ -128,7 +128,7 @@ namespace Pepeyo.Modding
             CondItem = "has_item", CondSeconds = "seconds_at_least",
             CondVariable = "variable_compare", CondDistance = "distance_below", CondPressed = "pressed_recently", CondModItem = "has_mod_item";
         public const string ActJump = "jump", ActDrive = "drive", ActBar = "show_bar", ActButton = "show_button", ActGiveModItem = "give_mod_item",
-            ActPickup = "place_pickup", ActCutscene = "play_cutscene", ActScreen = "screen_effect";
+            ActPickup = "place_pickup", ActCutscene = "play_cutscene", ActScreen = "screen_effect", ActCatch = "set_catch";
         public const string ActWait = "wait", ActSetVar = "set_variable", ActAddVar = "add_variable", ActSignal = "send_signal", ActText = "show_text",
             ActImage = "show_image", ActHide = "hide_hud", ActFlash = "screen_flash", ActShake = "camera_shake", ActZoom = "camera_zoom", ActFog = "set_fog",
             ActMusic = "play_music", ActStopMusic = "stop_music", ActTween = "animate_entity", ActPush = "push", ActFreeze = "freeze", ActShoot = "shoot", ActEndGame = "end_game";
@@ -138,7 +138,7 @@ namespace Pepeyo.Modding
             ActMessage = "show_message", ActSound = "play_sound", ActItem = "give_item", ActNotebook = "collect_notebook", ActLock = "lock_door", ActUnlock = "unlock_door";
         public static readonly string[] Actions = { ActSpawn, ActSetProperty, ActTeleport, ActDespawn, ActMessage, ActSound, ActItem, ActNotebook, ActLock, ActUnlock, ActLog,
             ActWait, ActSetVar, ActAddVar, ActSignal, ActText, ActImage, ActHide, ActFlash, ActShake, ActZoom, ActFog, ActMusic, ActStopMusic, ActTween, ActPush, ActFreeze, ActShoot, ActEndGame,
-            ActJump, ActDrive, ActBar, ActButton, ActGiveModItem, ActPickup, ActCutscene, ActScreen };
+            ActJump, ActDrive, ActBar, ActButton, ActGiveModItem, ActPickup, ActCutscene, ActScreen, ActCatch };
         public static readonly string[] Ops = { "==", "!=", ">=", "<=", ">", "<" };
 
         /// <summary>Item ids of GameControllerScript.CollectItem (index = id; 0 = empty slot).</summary>
@@ -278,6 +278,7 @@ namespace Pepeyo.Modding
                 case ActPickup: return "place mod item";
                 case ActCutscene: return "play cutscene";
                 case ActScreen: return "screen shader";
+                case ActCatch: return "Baldi catch on/off";
                 default: return technical;
             }
         }
@@ -351,6 +352,7 @@ namespace Pepeyo.Modding
                 case ActPickup: return "Puts your item in the world to be picked up.";
                 case ActCutscene: return "Full-screen PNG frames with sound. Enter skips. Sends the signal cutscene_end.";
                 case ActScreen: return "Grayscale, invert, glitch, bloom, posterize, pixelate or tint. Strength 0 stops.";
+                case ActCatch: return "Off: touching Baldi no longer ends the game (for health systems).";
                 default: return "";
             }
         }

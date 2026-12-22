@@ -139,7 +139,7 @@ namespace Pepeyo.Modding
                 else if (r.Def.on == GameEvents.PlayerNear)
                 {
                     bool near = Distance(r.Def.onEntity, LogicSchema.PlayerId) <= Num(r.Def.param);
-                    if (near && !r.Near && queue.Count < 256) queue.Enqueue(new Pending { Rule = r, Event = new GameEvent(GameEvents.PlayerNear, r.Def.onEntity) });
+                    if (near && (!r.Near || r.Def.cooldown > 0f) && Time.time >= r.Next && queue.Count < 256) queue.Enqueue(new Pending { Rule = r, Event = new GameEvent(GameEvents.PlayerNear, r.Def.onEntity) });
                     r.Near = near;
                 }
             }
@@ -326,6 +326,12 @@ namespace Pepeyo.Modding
                 case LogicSchema.ActPickup: if (TryPosition(a, e, out var spot)) Fx.PlacePickup(a.key, r.Folder, a.value, a.amount > 0f, spot); break;
                 case LogicSchema.ActCutscene: Fx.PlayCutscene(r.Folder, a.files, Clip(r, a.key), a.amount, a.x > 0f); break;
                 case LogicSchema.ActScreen: Fx.ScreenEffect(a.key, a.amount, Num(a.value), a.color); break;
+                case LogicSchema.ActCatch:
+                {
+                    var ps = UnityEngine.Object.FindFirstObjectByType<PlayerScript>();
+                    if (ps != null) ps.catchDisabled = a.value == "off";
+                    break;
+                }
                 case LogicSchema.ActLog: Debug.Log("[Mod " + r.Mod.id + "] " + a.value); break;
             }
         }
