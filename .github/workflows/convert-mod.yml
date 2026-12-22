@@ -1,0 +1,27 @@
+name: Convertir mod de Baldi
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Enlace de descarga directa del zip del mod
+        required: true
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install UnityPy Pillow
+      - env:
+          URL: ${{ inputs.url }}
+        run: |
+          curl -fL "$URL" -o mod.zip
+          unzip -q mod.zip -d mod
+          python tools/convert_mod.py mod .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mod-convertido
+          path: |
+            converted/
+            informe.txt

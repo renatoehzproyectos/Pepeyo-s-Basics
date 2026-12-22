@@ -119,6 +119,8 @@ namespace Pepeyo.Modding
         public static ModResult InstallFromZip(byte[] zipBytes)
         {
             if (zipBytes == null || zipBytes.Length == 0) return ModResult.Fail("Empty file.");
+            var original = DetectOriginalBaldiMod(zipBytes);
+            if (original != null) return ModResult.Fail(original);
             if (zipBytes.Length > MaxZipBytes) return ModResult.Fail("Zip too big (max " + MaxZipBytes / 1024 / 1024 + " MB).");
             try
             {
@@ -149,6 +151,30 @@ namespace Pepeyo.Modding
             }
             catch (InvalidDataException) { return ModResult.Fail("Not a valid .zip."); }
             catch (Exception e) { Debug.LogException(e); return ModResult.Fail("Install failed: " + e.Message); }
+        }
+
+        /// <summary>Recognizes a compiled Unity game (a mod of the original Baldi's Basics). Null if it is not one.</summary>
+        private static string DetectOriginalBaldiMod(byte[] bytes)
+        {
+            try
+            {
+                using (var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read))
+                {
+                    bool data = false, player = false;
+                    foreach (var e in zip.Entries)
+                    {
+                        var n = e.FullName.Replace('\\', '/');
+                        if (n == "mod.json") return null;
+                        if (n.EndsWith("_Data/globalgamemanagers", StringComparison.OrdinalIgnoreCase)) data = true;
+                        if (e.Name.Equals("UnityPlayer.dll", StringComparison.OrdinalIgnoreCase) ||
+                            n.EndsWith("_Data/Managed/Assembly-CSharp.dll", StringComparison.OrdinalIgnoreCase)) player = true;
+                    }
+                    return data && player
+                        ? "This is a mod for the original Baldi's Basics (a full PC game), not a Pepeyo's mod. It can't be imported yet."
+                        : null;
+                }
+            }
+            catch (InvalidDataException) { return null; }
         }
 
         /// <summary>Returns null if the zip is acceptable, otherwise a human-readable reason.</summary>
